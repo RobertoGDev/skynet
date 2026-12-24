@@ -3,6 +3,7 @@ const Database = require('better-sqlite3');
 const bcrypt = require('bcryptjs');
 const path = require('path');
 const fs = require('fs');
+const crypto = require('crypto');
 
 // Asegurarnos que el directorio existe
 const dbDir = path.join(process.cwd(), 'src', 'db');
@@ -34,7 +35,12 @@ function initializeDatabase() {
   
   // Si no hay usuarios, crear uno por defecto
   if (userCount.count === 0) {
-    const hashedPassword = bcrypt.hashSync('resistance', 10);
+    // Contraseña inicial: SKYNET_DEMO_PASSWORD o una aleatoria que se muestra una sola vez
+    const seedPassword = process.env.SKYNET_DEMO_PASSWORD || crypto.randomBytes(12).toString('base64url');
+    if (!process.env.SKYNET_DEMO_PASSWORD) {
+      console.warn(`[skynet] Usuarios iniciales creados con contraseña temporal: ${seedPassword}`);
+    }
+    const hashedPassword = bcrypt.hashSync(seedPassword, 10);
     const insertDefaultUser = db.prepare(`
       INSERT INTO users (username, password, rank, access_level) 
       VALUES (?, ?, ?, ?)
