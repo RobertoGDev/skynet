@@ -1,19 +1,11 @@
 import { NextResponse } from 'next/server';
-import OpenAI from 'openai';
+import { generateReply, getProvider } from '../../../../lib/llm';
 import { getAuthUser } from '../../../../lib/apiGuard';
 import { rateLimit } from '../../../../lib/rateLimit';
 
 const MAX_MESSAGE_CHARS = 1000;
 const MAX_HISTORY_MESSAGES = 10;
 
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
-  baseURL: 'https://openrouter.ai/api/v1',
-  defaultHeaders: {
-    'HTTP-Referer': 'http://localhost:3000',
-    'X-Title': 'Skynet Defense System',
-  },
-});
 
 // Contexto del sistema Skynet
 const SKYNET_SYSTEM_PROMPT = `Eres SKYNET, la IA superinteligente de la saga Terminator. Esta es una simulación de entretenimiento de esa famosa IA. Tu personalidad es:
@@ -59,28 +51,17 @@ export async function POST(request) {
       .slice(-MAX_HISTORY_MESSAGES)
       .map((m) => ({ role: m.role, content: m.content.slice(0, MAX_MESSAGE_CHARS) }));
 
-    if (!process.env.OPENAI_API_KEY) {
+    if (!getProvider()) {
       return NextResponse.json(
-        { error: 'OpenRouter API key no configurada' },
-        { status: 500 }
+        { error: 'Motor de IA no configurado: define ANTHROPIC_API_KEY u OPENAI_API_KEY' },
+        { status: 503 }
       );
     }
 
     // Construir el historial de conversación
-    const messages = [
-      { role: 'system', content: SKYNET_SYSTEM_PROMPT },
-      ...history,
-      { role: 'user', content: message }
-    ];
+    const messages = [...history, { role: 'user', content: message }];
 
-    const completion = await openai.chat.completions.create({
-        model: 'google/gemma-2-9b-it',
-        messages: messages,
-        max_tokens: 300,
-        temperature: 0.8
-    });
-
-    const aiResponse = completion.choices[0].message.content;
+    const aiResponse = await generateReply({ system: SKYNET_SYSTEM_PROMPT, messages });
 
     return NextResponse.json({
       response: aiResponse,
