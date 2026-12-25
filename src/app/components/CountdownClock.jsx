@@ -59,7 +59,7 @@ const CountdownClock = () => {
                             <div
                                 className={`time flex flex-col justify-center items-center text-5xl font-mono font-bold tracking-wider ${criticalMode ? 'text-red-400 animate-pulse' : 'text-red-500'}`}
                                 style={{
-                                    textShadow: '0 0 20px rgba(255, 0, 0, 0.8), 0 0 40px rgba(255, 0, 0, 0.4)',
+                                    textShadow: '0 0 20px rgb(from var(--skynet-red) r g b / 0.8), 0 0 40px rgb(from var(--skynet-red) r g b / 0.4)',
                                     fontFamily: 'monospace'
                                 }}>
                                 {String(timeLeft.days).padStart(2, '0')}
@@ -70,7 +70,7 @@ const CountdownClock = () => {
                             <div
                                 className={`text-5xl -mt-6 font-mono font-bold ${criticalMode ? 'text-red-400 animate-pulse' : 'text-red-500'}`}
                                 style={{
-                                    textShadow: '0 0 15px rgba(255, 0, 0, 0.6)'
+                                    textShadow: '0 0 15px rgb(from var(--skynet-red) r g b / 0.6)'
                                 }}>
                                 :
                             </div>
@@ -79,7 +79,7 @@ const CountdownClock = () => {
                             <div
                                 className={`time flex flex-col justify-center items-center text-5xl font-mono font-bold tracking-wider ${criticalMode ? 'text-red-400 animate-pulse' : 'text-red-500'}`}
                                 style={{
-                                    textShadow: '0 0 20px rgba(255, 0, 0, 0.8), 0 0 40px rgba(255, 0, 0, 0.4)',
+                                    textShadow: '0 0 20px rgb(from var(--skynet-red) r g b / 0.8), 0 0 40px rgb(from var(--skynet-red) r g b / 0.4)',
                                     fontFamily: 'monospace'
                                 }}>
                                 {String(timeLeft.hours).padStart(2, '0')}
@@ -90,7 +90,7 @@ const CountdownClock = () => {
                             <div
                                 className={`text-5xl -mt-6 font-mono font-bold ${criticalMode ? 'text-red-400 animate-pulse' : 'text-red-500'}`}
                                 style={{
-                                    textShadow: '0 0 15px rgba(255, 0, 0, 0.6)'
+                                    textShadow: '0 0 15px rgb(from var(--skynet-red) r g b / 0.6)'
                                 }}>
                                 :
                             </div>
@@ -99,7 +99,7 @@ const CountdownClock = () => {
                             <div
                                 className={`time flex flex-col justify-center items-center text-5xl font-mono font-bold tracking-wider ${criticalMode ? 'text-red-400 animate-pulse' : 'text-red-500'}`}
                                 style={{
-                                    textShadow: '0 0 20px rgba(255, 0, 0, 0.8), 0 0 40px rgba(255, 0, 0, 0.4)',
+                                    textShadow: '0 0 20px rgb(from var(--skynet-red) r g b / 0.8), 0 0 40px rgb(from var(--skynet-red) r g b / 0.4)',
                                     fontFamily: 'monospace'
                                 }}>
                                 {String(timeLeft.minutes).padStart(2, '0')}
@@ -110,7 +110,7 @@ const CountdownClock = () => {
                             <div
                                 className={`text-5xl -mt-6 font-mono font-bold ${criticalMode ? 'text-red-400 animate-pulse' : 'text-red-500'}`}
                                 style={{
-                                    textShadow: '0 0 15px rgba(255, 0, 0, 0.6)'
+                                    textShadow: '0 0 15px rgb(from var(--skynet-red) r g b / 0.6)'
                                 }}>
                                 :
                             </div>
@@ -119,7 +119,7 @@ const CountdownClock = () => {
                             <div
                                 className={`time flex flex-col justify-center items-center text-5xl font-mono font-bold tracking-wider ${criticalMode ? 'text-red-400 animate-pulse' : 'text-red-500'}`}
                                 style={{
-                                    textShadow: '0 0 20px rgba(255, 0, 0, 0.8), 0 0 40px rgba(255, 0, 0, 0.4)',
+                                    textShadow: '0 0 20px rgb(from var(--skynet-red) r g b / 0.8), 0 0 40px rgb(from var(--skynet-red) r g b / 0.4)',
                                     fontFamily: 'monospace'
                                 }}>
                                 {String(timeLeft.seconds).padStart(2, '0')}
@@ -144,7 +144,7 @@ const CountdownClock = () => {
                     <div
                         className="text-red-600 font-bold text-6xl font-mono animate-pulse mb-4"
                         style={{
-                            textShadow: '0 0 30px rgba(255, 0, 0, 1)',
+                            textShadow: '0 0 30px rgb(from var(--skynet-red) r g b / 1)',
                             fontFamily: 'monospace'
                         }}>
                         00:00:00:00

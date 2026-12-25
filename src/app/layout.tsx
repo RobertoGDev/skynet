@@ -3,6 +3,7 @@ import { LanguageProvider } from './context/LanguageContext';
 import { AudioProvider } from './context/AudioContext';
     import { AIProvider } from './context/AIContext';
 import { AuthProvider } from './components/AuthProvider';
+import TimelineSkin from './components/TimelineSkin';
 import 'leaflet/dist/leaflet.css';
 import './globals.css';
 
@@ -34,6 +35,7 @@ export default function RootLayout({
     return (
         <html lang="es">
             <body suppressHydrationWarning={true} className="antialiased bg-black text-white">
+                <TimelineSkin />
                 <AuthProvider>
                     <LanguageProvider>
                         <AudioProvider>

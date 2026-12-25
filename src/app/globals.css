@@ -18,14 +18,14 @@
 
 :root {
   --background: #000000;
-  --foreground: #ff0000;
+  --foreground: var(--skynet-red);
   --font-modern: 'Modern Vision', sans-serif;
   --font-terminator: 'Terminator', sans-serif;
   --skynet-red: #ff0000;
   --skynet-blue: #00ffff;
   --skynet-green: #00ff00;
   --panel-bg: rgba(0, 20, 40, 0.9);
-  --panel-border: #ff0000;
+  --panel-border: var(--skynet-red);
 }
 
 @theme inline {
@@ -39,7 +39,7 @@ body {
   background: 
     url('/images/dashboard-background.jpg'),
     radial-gradient(ellipse at center, rgba(0, 100, 200, 0.3) 0%, transparent 50%),
-    radial-gradient(ellipse at 80% 20%, rgba(255, 0, 0, 0.2) 0%, transparent 50%),
+    radial-gradient(ellipse at 80% 20%, rgb(from var(--skynet-red) r g b / 0.2) 0%, transparent 50%),
     radial-gradient(ellipse at 20% 80%, rgba(0, 255, 255, 0.2) 0%, transparent 50%),
     linear-gradient(135deg, #000014 0%, #000428 50%, #004e92 100%);
   background-size: cover, auto, auto, auto, auto;
@@ -90,8 +90,8 @@ h1, h2, h3, h4, h5, h6 {
   border: 2px solid var(--panel-border);
   border-radius: 8px;
   box-shadow: 
-    0 0 20px rgba(255, 0, 0, 0.4),
-    inset 0 0 20px rgba(255, 0, 0, 0.08);
+    0 0 20px rgb(from var(--skynet-red) r g b / 0.4),
+    inset 0 0 20px rgb(from var(--skynet-red) r g b / 0.08);
   position: relative;
   overflow: hidden;
 }
@@ -158,17 +158,17 @@ h1, h2, h3, h4, h5, h6 {
 /* Estilos para el mapa */
 .leaflet-popup-content-wrapper {
   background: rgba(0, 0, 0, 0.9) !important;
-  border: 1px solid #ff0000 !important;
+  border: 1px solid var(--skynet-red) !important;
   border-radius: 4px !important;
 }
 
 .leaflet-popup-tip {
   background: rgba(0, 0, 0, 0.9) !important;
-  border: 1px solid #ff0000 !important;
+  border: 1px solid var(--skynet-red) !important;
 }
 
 .panel-header {
-  background: linear-gradient(90deg, rgba(255, 0, 0, 0.7), rgba(255, 0, 0, 0.3));
+  background: linear-gradient(90deg, rgb(from var(--skynet-red) r g b / 0.7), rgb(from var(--skynet-red) r g b / 0.3));
   color: white;
   padding: 8px 16px;
   font-family: var(--font-terminator);
@@ -209,13 +209,13 @@ h1, h2, h3, h4, h5, h6 {
 .scrollbar-thumb-red-500\/70::-webkit-scrollbar-thumb {
   background: rgba(239, 68, 68, 0.7);
   border-radius: 4px;
-  border: 1px solid rgba(255, 0, 0, 0.3);
-  box-shadow: 0 0 5px rgba(255, 0, 0, 0.5);
+  border: 1px solid rgb(from var(--skynet-red) r g b / 0.3);
+  box-shadow: 0 0 5px rgb(from var(--skynet-red) r g b / 0.5);
 }
 
 .scrollbar-thumb-red-500\/70:hover::-webkit-scrollbar-thumb {
   background: rgba(220, 38, 38, 0.8);
-  box-shadow: 0 0 8px rgba(255, 0, 0, 0.7);
+  box-shadow: 0 0 8px rgb(from var(--skynet-red) r g b / 0.7);
 }
 
 .scrollbar-corner-gray-900::-webkit-scrollbar-corner {
@@ -240,13 +240,13 @@ h1, h2, h3, h4, h5, h6 {
 /* Efecto de pulso mejorado para las barras */
 @keyframes progress-pulse {
   0% {
-    box-shadow: 0 0 5px rgba(255, 0, 0, 0.4);
+    box-shadow: 0 0 5px rgb(from var(--skynet-red) r g b / 0.4);
   }
   50% {
-    box-shadow: 0 0 25px rgba(255, 0, 0, 0.8);
+    box-shadow: 0 0 25px rgb(from var(--skynet-red) r g b / 0.8);
   }
   100% {
-    box-shadow: 0 0 5px rgba(255, 0, 0, 0.4);
+    box-shadow: 0 0 5px rgb(from var(--skynet-red) r g b / 0.4);
   }
 }
 
@@ -283,5 +283,56 @@ h1, h2, h3, h4, h5, h6 {
   100% { 
     transform: translateX(400%); 
     opacity: 0;
+  }
+}
+
+
+/* Skins por línea temporal. Tailwind lee sus rojos de estas variables,
+   así que cambiarlas recolorea toda la interfaz. */
+html[data-skin='rotm'] {
+  --skynet-red: #2f8dff;
+  --skynet-blue: #b9dcff;
+  --color-red-200: #d3e8ff;
+  --color-red-300: #a9d1ff;
+  --color-red-400: #6fb3ff;
+  --color-red-500: #2f8dff;
+  --color-red-600: #1f6fd6;
+  --color-red-700: #1a56a8;
+  --color-red-800: #153f7a;
+  --color-red-900: #0d2850;
+}
+
+html[data-skin='salvation'] {
+  --skynet-red: #d0752b;
+  --skynet-blue: #a9b0b3;
+  --skynet-green: #a8a48a;
+  --panel-bg: rgba(18, 17, 16, 0.92);
+  --color-red-200: #e6ded4;
+  --color-red-300: #cdbfae;
+  --color-red-400: #dd9a5e;
+  --color-red-500: #d0752b;
+  --color-red-600: #a3571f;
+  --color-red-700: #7c4319;
+  --color-red-800: #55311a;
+  --color-red-900: #33231a;
+}
+
+html[data-skin='salvation'] body::after {
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='.22'/%3E%3C/svg%3E"),
+    rgba(10, 9, 8, 0.82);
+}
+
+html[data-skin='salvation'] .panel {
+  background: linear-gradient(135deg, rgba(24, 22, 20, 0.92), rgba(10, 9, 8, 0.6));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

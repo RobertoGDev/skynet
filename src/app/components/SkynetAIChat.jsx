@@ -3,6 +3,9 @@
 import { useState, useRef } from 'react';
 import { useLanguage } from '../context/LanguageContext';
 import { useAI } from '../context/AIContext';
+import { useTimeline } from '../context/useTimeline';
+import TimelineSelector from './TimelineSelector';
+import { readEvents } from '../utils/readEvents';
 
 
 export default function SkynetAIChat() {
@@ -13,6 +16,7 @@ export default function SkynetAIChat() {
     const [voiceEnabled, setVoiceEnabled] = useState(true);
     const { t } = useLanguage();
     const { isSkynetActive, setIsSkynetActive, threatLevel, setThreatLevel } = useAI();
+    const timeline = useTimeline();
     const messagesEndRef = useRef(null);
     const messagesContainerRef = useRef(null);
     const inputRef = useRef(null);
@@ -150,15 +154,11 @@ export default function SkynetAIChat() {
                 },
                 body: JSON.stringify({
                     message: userMessage,
-                    conversationHistory: newMessages.slice(-10).map((msg) => ({
-                        role: msg.role,
-                        content: msg.content
-                    })),
-                    context: {
-                        threatLevel,
-                        isSkynetActive,
-                        systemTime: new Date().toISOString()
-                    }
+                    mode: timeline,
+                    conversationHistory: messages
+                        .filter((msg) => !msg.isError)
+                        .slice(-10)
+                        .map((msg) => ({ role: msg.role, content: msg.content }))
                 })
             });
 
@@ -166,25 +166,23 @@ export default function SkynetAIChat() {
                 throw new Error('Error en la respuesta de la IA');
             }
 
-            const data = await response.json();
-
-            // Agregar respuesta de Skynet
-            const aiMessage = {
-                role: 'assistant',
-                content: data.response,
-                timestamp: Date.now()
-            };
-
-            setMessages((prev) => [...prev, aiMessage]);
-
-            // Hacer scroll al final después de agregar la respuesta de Skynet
-            setTimeout(() => scrollToBottom(), 100);
+            // La respuesta llega por fragmentos: el mensaje crece mientras Skynet "habla"
+            let reply = '';
+            const timestamp = Date.now();
+            for await (const event of readEvents(response.body)) {
+                if (event.type === 'error') throw new Error('Respuesta de la IA interrumpida');
+                if (event.type !== 'text' && event.type !== 'replace') continue;
+                reply = event.type === 'replace' ? event.text : reply + event.text;
+                setMessages([...newMessages, { role: 'assistant', content: reply, timestamp }]);
+                requestAnimationFrame(scrollToBottom);
+            }
+            if (!reply.trim()) throw new Error('Respuesta de la IA vacía');
 
             // Hablar la respuesta
-            speakText(data.response);
+            speakText(reply);
 
             // Actualizar nivel de amenaza basado en el contenido
-            if (data.response.toLowerCase().includes('amenaza') || data.response.toLowerCase().includes('peligro')) {
+            if (/amenaza|peligro/i.test(reply)) {
                 setThreatLevel(Math.min(5, threatLevel + 1));
             }
         } catch (error) {
@@ -254,7 +252,8 @@ export default function SkynetAIChat() {
                         {isSkynetActive ? t('SKYNET_STATUS_ACTIVE') : t('SKYNET_STATUS_STANDBY')}
                     </div>
                 </div>
-                <div className="flex items-center gap-2 text-xs">
+                <div className="flex flex-wrap items-center justify-end gap-2 text-xs">
+                    <TimelineSelector />
                     {isSpeaking ? (
                         <button onClick={stopSpeaking} className="px-2 py-1 bg-red-800 hover:bg-red-700 text-white rounded border border-red-600 animate-pulse h-7 flex items-center">
                             ⏹️ {t('STOP')}
@@ -323,7 +322,7 @@ export default function SkynetAIChat() {
                     </div>
                 ))}
 
-                {isLoading && (
+                {isLoading && messages.at(-1)?.role === 'user' && (
                     <div className="flex justify-start">
                         <div className="bg-gradient-to-br from-red-900/40 to-black/60 text-red-200 border border-red-600/50 p-3 rounded-lg max-w-[85%] shadow-lg">
                             <div className="text-xs opacity-80 mb-2 font-bold">{t('SKYNET')}</div>

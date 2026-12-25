@@ -16,7 +16,7 @@ export default function TerminalOutput({ onInitializeSystem }) {
 
     useEffect(() => {
         // Simulación de estática de TV al inicio
-        setOutput('<span style="opacity: 0.8; color: #ff0000; animation: static 0.1s infinite;">Inicializando interfaz de Skynet...</span>');
+        setOutput('<span style="opacity: 0.8; color: var(--skynet-red); animation: static 0.1s infinite;">Inicializando interfaz de Skynet...</span>');
 
         // Simular la ejecución del script skynet_system.sh
         const fetchScriptOutput = async () => {
@@ -63,7 +63,7 @@ export default function TerminalOutput({ onInitializeSystem }) {
                 }
             } catch (error) {
                 console.error(t('GENERAL_ERROR'), error);
-                setOutput((prev) => prev + `\n<span style="color:#ff0000; text-shadow: 0 0 5px #ff0000;">ERROR: ${error.message}</span>`);
+                setOutput((prev) => prev + `\n<span style="color:var(--skynet-red); text-shadow: 0 0 5px var(--skynet-red);">ERROR: ${error.message}</span>`);
             } finally {
                 setIsLoading(false);
                 setTimeout(() => {
@@ -102,13 +102,13 @@ export default function TerminalOutput({ onInitializeSystem }) {
             <style jsx global>{`
                 @keyframes scan {
                     0% {
-                        box-shadow: 0 -100vh 0 rgba(255, 0, 0, 0.2) inset;
+                        box-shadow: 0 -100vh 0 rgb(from var(--skynet-red) r g b / 0.2) inset;
                     }
                     50% {
-                        box-shadow: 0 100vh 0 rgba(255, 0, 0, 0.2) inset;
+                        box-shadow: 0 100vh 0 rgb(from var(--skynet-red) r g b / 0.2) inset;
                     }
                     100% {
-                        box-shadow: 0 -100vh 0 rgba(255, 0, 0, 0.2) inset;
+                        box-shadow: 0 -100vh 0 rgb(from var(--skynet-red) r g b / 0.2) inset;
                     }
                 }
 
@@ -137,10 +137,10 @@ export default function TerminalOutput({ onInitializeSystem }) {
                 @keyframes pulse {
                     0%,
                     100% {
-                        box-shadow: 0 0 10px rgba(255, 0, 0, 0.8);
+                        box-shadow: 0 0 10px rgb(from var(--skynet-red) r g b / 0.8);
                     }
                     50% {
-                        box-shadow: 0 0 20px rgba(255, 0, 0, 1);
+                        box-shadow: 0 0 20px rgb(from var(--skynet-red) r g b / 1);
                     }
                 }
             `}</style>
@@ -154,15 +154,15 @@ export default function TerminalOutput({ onInitializeSystem }) {
                     animation: 'scan 6s linear infinite',
                     background: 'linear-gradient(to bottom, #000000, #080000)',
                     borderRadius: '5px',
-                    boxShadow: '0 0 15px rgba(255, 0, 0, 0.5), inset 0 0 20px rgba(255, 0, 0, 0.2)',
-                    border: '1px solid rgba(255, 0, 0, 0.5)'
+                    boxShadow: '0 0 15px rgb(from var(--skynet-red) r g b / 0.5), inset 0 0 20px rgb(from var(--skynet-red) r g b / 0.2)',
+                    border: '1px solid rgb(from var(--skynet-red) r g b / 0.5)'
                 }}
                 ref={terminalRef}>
                 {/* Efecto de líneas de escaneo */}
                 <div
                     className="absolute top-0 left-0 w-full h-full pointer-events-none"
                     style={{
-                        backgroundImage: 'linear-gradient(transparent 50%, rgba(255, 0, 0, 0.05) 50%)',
+                        backgroundImage: 'linear-gradient(transparent 50%, rgb(from var(--skynet-red) r g b / 0.05) 50%)',
                         backgroundSize: '100% 4px',
                         zIndex: 1
                     }}></div>
@@ -198,9 +198,9 @@ export default function TerminalOutput({ onInitializeSystem }) {
                             style={{
                                 fontFamily: "'terminator real nfi', 'modern-vision', monospace",
                                 animation: 'pulse 1.5s infinite',
-                                border: '1px solid rgba(255, 0, 0, 0.8)',
-                                boxShadow: '0 0 15px rgba(255, 0, 0, 0.8)',
-                                textShadow: '0 0 5px rgba(255, 0, 0, 0.8)'
+                                border: '1px solid rgb(from var(--skynet-red) r g b / 0.8)',
+                                boxShadow: '0 0 15px rgb(from var(--skynet-red) r g b / 0.8)',
+                                textShadow: '0 0 5px rgb(from var(--skynet-red) r g b / 0.8)'
                             }}
                             onClick={onInitializeSystem}>
                             Acceso al Sistema

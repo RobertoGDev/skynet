@@ -37,6 +37,8 @@ export const translations: Record<string, Record<string, string>> = {
         RESTRICTED_ACCESS: 'ACCESO RESTRINGIDO - PERSONAL AUTORIZADO ÚNICAMENTE',
 
         // Textos del dashboard
+        TIMELINE: 'Línea temporal',
+        FUTURE_WAR: 'Guerra Futura',
         LOADING_TERMINAL: 'Cargando terminal Skynet...',
         TERMINAL: 'Terminal:',
         USER: 'Usuario:',
@@ -229,6 +231,8 @@ export const translations: Record<string, Record<string, string>> = {
         RESTRICTED_ACCESS: 'RESTRICTED ACCESS - AUTHORIZED PERSONNEL ONLY',
 
         // Dashboard texts
+        TIMELINE: 'Timeline',
+        FUTURE_WAR: 'Future War',
         LOADING_TERMINAL: 'Loading Skynet terminal...',
         TERMINAL: 'Terminal:',
         USER: 'User:',

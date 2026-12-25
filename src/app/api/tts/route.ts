@@ -3,7 +3,7 @@ import { getAuthUser } from '../../../lib/apiGuard';
 import { rateLimit } from '../../../lib/rateLimit';
 
 const ALLOWED_VOICES = ['default', 'female'];
-const MAX_TEXT_CHARS = 500;
+const MAX_TEXT_CHARS = 1500;
 
 export async function POST(req: Request) {
     try {

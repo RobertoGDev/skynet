@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useSession, signOut } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { useLanguage } from '../context/LanguageContext';
 import AudioToggleButton from '../components/AudioToggleButton';
 import LanguageSelector from '../components/LanguageSelector';
@@ -80,7 +81,7 @@ export default function DashboardPage() {
     return (
         <div className="min-h-screen flex flex-col font-sans" style={{ fontFamily: "'Modern Vision', monospace" }}>
             {/* Header estilo Skynet */}
-            <header className="bg-gradient-to-r from-red-900/30 to-red-600/20 border-b-2 border-red-500 p-3" style={{ background: 'linear-gradient(90deg, rgba(255,0,0,0.8), rgba(255,0,0,0.3))' }}>
+            <header className="bg-gradient-to-r from-red-900/30 to-red-600/20 border-b-2 border-red-500 p-3" style={{ background: 'linear-gradient(90deg, rgb(from var(--skynet-red) r g b / 0.8), rgb(from var(--skynet-red) r g b / 0.3))' }}>
                 <div className="container mx-auto flex flex-col md:flex-row justify-between items-center">
                     <div className="flex items-center">
                         <div className="text-xl font-bold text-red-400 mr-6 font-heading tracking-wider">CYBERDYNE SYSTEMS</div>
@@ -100,6 +101,11 @@ export default function DashboardPage() {
                             <div className="text-xs text-gray-400 uppercase tracking-wide">{t('CLEARANCE')}</div>
                             <div className="text-green-400 font-mono">{session.user.rank}</div>
                         </div>
+                        <Link
+                            href="/war"
+                            className="bg-black hover:bg-red-900 text-red-300 py-1 px-3 rounded border border-red-500 text-xs uppercase tracking-wide mr-2 transition-colors focus-visible:outline-2 focus-visible:outline-red-300">
+                            {t('FUTURE_WAR')}
+                        </Link>
                         <AudioToggleButton />
                         <LanguageSelector />
                         <button
@@ -124,7 +130,7 @@ export default function DashboardPage() {
                     className="fixed inset-0 opacity-20 pointer-events-none"
                     style={{
                         backgroundImage: `
-                           linear-gradient(90deg, transparent 0%, rgba(255,0,0,0.1) 50%, transparent 100%),
+                           linear-gradient(90deg, transparent 0%, rgb(from var(--skynet-red) r g b / 0.1) 50%, transparent 100%),
                            linear-gradient(0deg, transparent 0%, rgba(0,255,255,0.1) 50%, transparent 100%)
                        `,
                         backgroundSize: '200px 200px'
@@ -237,7 +243,7 @@ export default function DashboardPage() {
                                 className="absolute left-0 w-full h-1 bg-gradient-to-r from-transparent via-red-500 to-transparent opacity-80"
                                 style={{
                                     animation: 'scan-vertical 4s ease-in-out infinite',
-                                    boxShadow: '0 0 20px rgba(255, 0, 0, 0.8)'
+                                    boxShadow: '0 0 20px rgb(from var(--skynet-red) r g b / 0.8)'
                                 }}></div>
 
                             {/* Efectos HUD en las esquinas */}

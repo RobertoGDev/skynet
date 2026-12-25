@@ -43,3 +43,6 @@ next-env.d.ts
 *.todo
 
 package-lock.json
+
+# partidas guardadas
+/data/

@@ -115,7 +115,7 @@ export default function SystemStatus() {
                     <div
                         className="relative h-6 bg-black border-2 border-red-600 overflow-hidden"
                         style={{
-                            boxShadow: '0 0 10px #ff0000, inset 0 0 10px #330000',
+                            boxShadow: '0 0 10px var(--skynet-red), inset 0 0 10px #330000',
                             background: 'linear-gradient(90deg, #1a0000 0%, #330000 50%, #1a0000 100%)'
                         }}>
                         {/* Patrón de fondo tipo circuito */}
@@ -123,7 +123,7 @@ export default function SystemStatus() {
                             <div
                                 className="w-full h-full bg-repeat"
                                 style={{
-                                    backgroundImage: 'linear-gradient(90deg, transparent 0%, #ff000020 2%, transparent 4%), linear-gradient(0deg, transparent 0%, #ff000010 50%, transparent 100%)',
+                                    backgroundImage: 'linear-gradient(90deg, transparent 0%, rgb(from var(--skynet-red) r g b / 0.12) 2%, transparent 4%), linear-gradient(0deg, transparent 0%, var(--skynet-red)10 50%, transparent 100%)',
                                     backgroundSize: '20px 100%, 100% 4px'
                                 }}></div>
                         </div>
@@ -134,7 +134,7 @@ export default function SystemStatus() {
                             style={{
                                 width: `${status.cpuLoad}%`,
                                 boxShadow: 'inset 0 2px 4px rgba(255, 255, 255, 0.3), inset 0 -2px 4px rgba(0, 0, 0, 0.5)',
-                                borderRight: status.cpuLoad < 100 ? '2px solid #ff0000' : 'none'
+                                borderRight: status.cpuLoad < 100 ? '2px solid var(--skynet-red)' : 'none'
                             }}>
                             {/* Efecto de scan horizontal */}
                             <div
