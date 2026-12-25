@@ -39,6 +39,8 @@
 .status > button { margin-top: 0.5rem; }
 .war h3 { font-family: inherit; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.04em; margin-top: 1rem; color: var(--dim); }
 
+/* Zona central que ilumina el tutorial */
+.field { grid-area: 2 / 2; pointer-events: none; }
 .top, .status, .panel, .log { position: relative; z-index: 1; }
 .top { grid-area: top; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; pointer-events: none; }
 .top button { pointer-events: auto; }
@@ -137,6 +139,7 @@
 .boot a { text-decoration: underline; text-underline-offset: 0.25em; }
 
 @media (max-width: 60rem) {
+  .field { grid-area: 2 / 1; }
   .shell { height: auto; }
   .war { grid-template: auto 56vw auto auto auto / minmax(0, 1fr); grid-template-areas: 'top' '.' 'panel' 'status' 'log'; overflow: visible; }
   .globe { inset: auto; position: relative; grid-area: 2 / 1; overflow: hidden; }

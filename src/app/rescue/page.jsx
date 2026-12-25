@@ -6,6 +6,9 @@ import { CELLS, MAX_UNITS, PENALTY, PHASES, distance, login, newRescue, openCell
 import { loop, play, say, stopLoop } from '../audio/engine';
 import { useLanguage } from '../context/LanguageContext';
 import Hud from '../ui/Hud';
+import { UI as TUTORIAL } from '../tutorial/text';
+import Tutorial from '../tutorial/Tutorial';
+import { useTutorial } from '../tutorial/useTutorial';
 import { Btn, Ending, Kicker, Panel } from '../ui/Kit';
 import { useGuard } from '../ui/useGuard';
 import s from './rescue.module.css';
@@ -114,7 +117,10 @@ function FileView({ game, x, language, act }) {
     }
 }
 
-function Mission({ x, language, onAgain, onLeave }) {
+function Mission({ x, language, first, onAgain, onLeave }) {
+    const tour = useTutorial('rescue', first);
+    const paused = tour.open;
+    const briefed = useRef(false);
     const [game, setGame] = useState(newRescue);
     const [visited, setVisited] = useState(() => new Set(['skynet']));
     const [ping, setPing] = useState(null);
@@ -126,19 +132,32 @@ function Mission({ x, language, onAgain, onLeave }) {
     const scareTimer = useRef(0);
 
     useEffect(() => {
-        if (language === 'es') setTimeout(() => say('search'), 700);
-        const id = setInterval(() => !document.hidden && setGame((g) => tick(g, 1)), 1000);
         return () => {
-            clearInterval(id);
             clearTimeout(scareTimer.current);
             stopLoop();
         };
-    }, [language]);
+    }, []);
+
+    // El reloj no corre con el tutorial abierto
+    useEffect(() => {
+        if (paused) return;
+        const id = setInterval(() => !document.hidden && setGame((g) => tick(g, 1)), 1000);
+        return () => clearInterval(id);
+    }, [paused]);
 
     useEffect(() => {
-        if (hurry && !outcome) loop('nuclear', 0.28);
+        if (paused || briefed.current || language !== 'es') return;
+        const id = setTimeout(() => {
+            briefed.current = true;
+            say('search');
+        }, 700);
+        return () => clearTimeout(id);
+    }, [paused, language]);
+
+    useEffect(() => {
+        if (hurry && !outcome && !paused) loop('nuclear', 0.28);
         return () => stopLoop('nuclear');
-    }, [hurry, outcome]);
+    }, [hurry, outcome, paused]);
 
     useEffect(() => {
         if (!outcome) return;
@@ -187,7 +206,8 @@ function Mission({ x, language, onAgain, onLeave }) {
     return (
         <main className={s.mission} data-lost={outcome === 'lost' || undefined}>
             <Network nodes={game.nodes} at={game.at} visited={visited} onVisit={go} burning={outcome === 'lost'} danger={game.units} label={x.network} />
-            <div className={s.goal}>
+            <div data-tour="network" className={s.field} aria-hidden="true" />
+            <div data-tour="goal" className={s.goal}>
                 <Kicker>{x.phase(game.phase + 1, PHASES.length)}</Kicker>
                 <h1>{PHASES[game.phase].goal[language]}</h1>
                 <p>{PHASES[game.phase].clue[language]}</p>
@@ -203,6 +223,9 @@ function Mission({ x, language, onAgain, onLeave }) {
                     <Btn size="small" disabled={path.length < 2} onClick={() => go(path.at(-2).id)}>
                         {x.back}
                     </Btn>
+                    <Btn size="small" onClick={tour.show}>
+                        {TUTORIAL[language].open}
+                    </Btn>
                     <Btn size="small" onClick={onLeave}>
                         {x.leave}
                     </Btn>
@@ -211,7 +234,7 @@ function Mission({ x, language, onAgain, onLeave }) {
                     {ping === null ? '' : x.sonarText(ping)}
                 </p>
             </div>
-            <div className={s.clock} data-hurry={hurry || undefined}>
+            <div data-tour="clock" className={s.clock} data-hurry={hurry || undefined}>
                 <strong role="timer" aria-label={x.time}>
                     {clock(game.left)}
                 </strong>
@@ -224,7 +247,7 @@ function Mission({ x, language, onAgain, onLeave }) {
                     </span>
                 </p>
             </div>
-            <nav className={s.path} aria-label={x.path}>
+            <nav data-tour="path" className={s.path} aria-label={x.path}>
                 {path.map((n) => (
                     <button key={n.id} type="button" onClick={() => go(n.id)}>
                         {n.name}
@@ -239,6 +262,7 @@ function Mission({ x, language, onAgain, onLeave }) {
                     </Btn>
                 </Panel>
             ) : null}
+            {paused ? <Tutorial id="rescue" onClose={tour.close} /> : null}
             {scare ? (
                 <div className={s.scare} role="alert">
                     <T800 bust label="T-808" />
@@ -281,7 +305,7 @@ export default function RescuePage() {
         <div className={s.shell}>
             <Hud alert={5} />
             {runs ? (
-                <Mission key={runs} x={x} language={language} onAgain={() => setRuns(runs + 1)} onLeave={() => setRuns(0)} />
+                <Mission key={runs} first={runs === 1} x={x} language={language} onAgain={() => setRuns(runs + 1)} onLeave={() => setRuns(0)} />
             ) : (
                 <main className={s.lobby}>
                     <div className={s.grid} aria-hidden="true">

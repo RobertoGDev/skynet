@@ -19,6 +19,8 @@
 .network button[data-seen] span { color: var(--dim); }
 .network button[aria-current] span, .network button:hover span { background: var(--skynet-red); color: #fff; border-color: #fff; }
 
+/* Zona central que ilumina el tutorial */
+.field { position: absolute; inset: 1.25rem 16rem 5rem 30rem; pointer-events: none; }
 .goal { position: absolute; left: clamp(0.75rem, 2vw, 2rem); top: 1.25rem; width: min(26rem, calc(100% - 1.5rem)); display: grid; gap: 0.6rem; padding: 1rem 1.1rem; background: rgb(from var(--plate) r g b / 0.86); border-left: 3px solid var(--ice); }
 .goal h1 { font-size: 1.0625rem; line-height: 1.4; text-transform: none; letter-spacing: 0.01em; overflow-wrap: anywhere; }
 .actions { display: flex; flex-wrap: wrap; gap: 0.4rem; }
@@ -67,6 +69,7 @@
 @media (max-width: 60rem) {
   .lobby { grid-template-columns: 1fr; }
   .mission { min-height: 48rem; }
+  .field { inset: 45% 0.75rem 8rem; }
   .goal { width: auto; right: 0.75rem; }
   .clock { position: fixed; z-index: 4; top: auto; bottom: 0.75rem; padding: 0.5rem 0.75rem; background: rgb(from var(--plate) r g b / 0.9); }
   .clock strong { font-size: 2rem; }

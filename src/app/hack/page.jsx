@@ -5,6 +5,9 @@ import { HOME, MISSIONS, complete, missionOf, modelCommand, newGame, run, tick }
 import { loop, play, say, stopLoop } from '../audio/engine';
 import { useLanguage } from '../context/LanguageContext';
 import Hud from '../ui/Hud';
+import { UI as TUTORIAL } from '../tutorial/text';
+import Tutorial from '../tutorial/Tutorial';
+import { useTutorial } from '../tutorial/useTutorial';
 import { Btn, Ending, Kicker, Meter, Panel } from '../ui/Kit';
 import { useGuard } from '../ui/useGuard';
 import Net from './Net';
@@ -68,7 +71,9 @@ const Missiles = () => (
     </div>
 );
 
-function Session({ role, x, language, onAgain, onLeave }) {
+function Session({ role, x, language, first, onAgain, onLeave }) {
+    const tour = useTutorial('hack', first);
+    const paused = tour.open;
     const [game, setGame] = useState(() => newGame(role));
     const [lines, setLines] = useState([]);
     const [text, setText] = useState('');
@@ -84,10 +89,12 @@ function Session({ role, x, language, onAgain, onLeave }) {
     const revealed = hinted === game.mission || game.stuck > 0;
     const { outcome } = game;
 
+    // El rastreo no avanza con el tutorial abierto
     useEffect(() => {
+        if (paused) return;
         const id = setInterval(() => !document.hidden && setGame((g) => tick(g, 1)), 1000);
         return () => clearInterval(id);
-    }, []);
+    }, [paused]);
 
     // El final: los misiles salen si gana Skynet o si la Resistencia llega tarde
     useEffect(() => {
@@ -163,7 +170,7 @@ function Session({ role, x, language, onAgain, onLeave }) {
 
     return (
         <main className={s.session} data-flash={flash ?? undefined} data-role={role}>
-            <Panel title={x.tutor} className={s.tutor}>
+            <Panel title={x.tutor} data-tour="tutor" className={s.tutor}>
                 <Kicker>{x.mission(Math.min(game.mission + 1, MISSIONS[role].length), MISSIONS[role].length)}</Kicker>
                 {mission ? (
                     <div key={mission.id} className={s.lesson} aria-live="polite">
@@ -183,13 +190,18 @@ function Session({ role, x, language, onAgain, onLeave }) {
                     <Btn size="small" disabled={game.awaiting !== null} onClick={() => submit('help')}>
                         {x.help}
                     </Btn>
+                    <Btn size="small" onClick={tour.show}>
+                        {TUTORIAL[language].open}
+                    </Btn>
                 </div>
-                <Meter label={x.trace[role]} value={game.trace} hot={game.trace > 60} />
+                <div data-tour="trace">
+                    <Meter label={x.trace[role]} value={game.trace} hot={game.trace > 60} />
+                </div>
                 <Btn size="small" onClick={onLeave}>
                     {x.leave}
                 </Btn>
             </Panel>
-            <Panel title={x.console} critical={role === 'skynet'} flush className={s.console}>
+            <Panel title={x.console} critical={role === 'skynet'} flush data-tour="console" className={s.console}>
                 <div ref={log} className={s.log} role="log" tabIndex={0} aria-label={x.console}>
                     <p data-tone="info">{x.hello}</p>
                     {lines.map((l) => (
@@ -212,9 +224,10 @@ function Session({ role, x, language, onAgain, onLeave }) {
                     </Btn>
                 </form>
             </Panel>
-            <Panel title={x.map} className={s.map}>
+            <Panel title={x.map} data-tour="net" className={s.map}>
                 <Net game={game} language={language} />
             </Panel>
+            {paused ? <Tutorial id="hack" onClose={tour.close} /> : null}
             {flash === 'launch' ? <Missiles /> : null}
             {showEnd ? (
                 <Ending
@@ -255,7 +268,7 @@ export default function HackPage() {
         <div className={s.shell}>
             <Hud alert={4} />
             {game ? (
-                <Session key={game.run} role={game.role} x={x} language={language} onLeave={() => (stopLoop(), setGame(null))} onAgain={() => setGame({ ...game, run: game.run + 1 })} />
+                <Session key={game.run} role={game.role} first={game.run === 0} x={x} language={language} onLeave={() => (stopLoop(), setGame(null))} onAgain={() => setGame({ ...game, run: game.run + 1 })} />
             ) : (
                 <main className={s.lobby}>
                     <div>

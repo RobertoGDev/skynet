@@ -9,6 +9,9 @@ import { COST, TEMPORAL_MIN_TURN, isVictory } from '../../lib/game/engine.js';
 import { useLanguage } from '../context/LanguageContext';
 import { useTimeline } from '../context/useTimeline';
 import Hud from '../ui/Hud';
+import { UI as TUTORIAL } from '../tutorial/text';
+import Tutorial from '../tutorial/Tutorial';
+import { useTutorial } from '../tutorial/useTutorial';
 import { Btn } from '../ui/Kit';
 import { playSfx } from '../utils/sfx';
 import OrderPanel from './OrderPanel';
@@ -66,6 +69,7 @@ export default function WarPage() {
     const { language } = useLanguage();
     const timeline = useTimeline();
     const x = TEXT[language] ?? TEXT.es;
+    const tour = useTutorial('war');
 
     const [data, setData] = useState(null); // { game, record }
     const [selected, setSelected] = useState('sf');
@@ -172,6 +176,7 @@ export default function WarPage() {
         <div className={styles.shell}>
         <Hud alert={Math.min(5, 1 + Math.ceil(game.turn / 5))} />
         <main className={styles.war}>
+            <div data-tour="map" className={styles.field} aria-hidden="true" />
             <Globe
                 sectors={game.sectors}
                 names={x.names}
@@ -193,12 +198,15 @@ export default function WarPage() {
                     }}>
                     {x.talk}
                 </Btn>
+                <Btn size="small" onClick={tour.show}>
+                    {TUTORIAL[language].open}
+                </Btn>
                 <Btn size="small" disabled={busy} onClick={restart}>
                     {x.restart}
                 </Btn>
             </header>
 
-            <section className={styles.status} aria-label={x.turn}>
+            <section data-tour="status" className={styles.status} aria-label={x.turn}>
                 <dl>
                     <div>
                         <dt>{x.turn}</dt>
@@ -249,7 +257,7 @@ export default function WarPage() {
                 </ul>
             </section>
 
-            <section className={styles.panel} aria-labelledby="sector-name">
+            <section data-tour="panel" className={styles.panel} aria-labelledby="sector-name">
                 <p className={styles.owner} data-owner={sector.owner}>
                     {sector.owner === 'skynet' ? x.yours : x.enemy}
                 </p>
@@ -264,7 +272,7 @@ export default function WarPage() {
                 )}
             </section>
 
-            <section className={styles.log} aria-label={x.log}>
+            <section data-tour="log" className={styles.log} aria-label={x.log}>
                 <h2>{x.log}</h2>
                 <ol aria-live="polite" aria-relevant="additions">
                     {game.log
@@ -279,6 +287,8 @@ export default function WarPage() {
             </section>
 
             {game.outcome && !endingSeen ? <Ending game={game} record={record} x={x} busy={busy} onRestart={restart} onClose={() => setEndingSeen(true)} /> : null}
+
+            {tour.open ? <Tutorial id="war" onClose={tour.close} /> : null}
 
             <dialog ref={chat} className={styles.chat} aria-label={x.talk}>
                 <Btn size="small" wide onClick={() => chat.current.close()}>

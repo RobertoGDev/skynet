@@ -1,0 +1,19 @@
+/* Recorrido guiado: la zona explicada queda a la vista y el resto se oscurece */
+.tour { position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; background: none; color: var(--ink); }
+.tour::backdrop { background: none; }
+.hole { position: absolute; box-shadow: 0 0 0 200vmax rgb(0 0 0 / 0.76); outline: 2px solid var(--skynet-red); outline-offset: 0; pointer-events: none; transition: left 0.45s var(--out), top 0.45s var(--out), width 0.45s var(--out), height 0.45s var(--out); }
+.hole[data-empty] { outline: 0; }
+.card { position: absolute; left: 0; top: 0; width: min(27rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); overflow-y: auto; display: grid; gap: 0.9rem; padding: 1.1rem 1.2rem 1.2rem; background: linear-gradient(170deg, var(--plate-2), var(--plate) 45%); border: 1px solid var(--line); border-top: 3px solid var(--skynet-red); transition: transform 0.45s var(--out); }
+.head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.head > p { flex: 1; }
+.text { display: grid; gap: 0.6rem; animation: read 0.4s var(--out); }
+.text h2 { font-size: 1.0625rem; line-height: 1.35; text-wrap: balance; }
+.text p { font-size: 0.9375rem; line-height: 1.55; }
+@keyframes read { from { opacity: 0; transform: translateX(0.75rem); } }
+.still { padding-left: 0.7rem; border-left: 3px solid var(--ice); color: var(--ice); font-size: 0.8125rem; }
+.foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.foot > div { display: flex; gap: 0.5rem; margin-left: auto; }
+.foot label { display: flex; align-items: center; gap: 0.5rem; min-height: 2.125rem; color: var(--dim); font-size: 0.8125rem; cursor: pointer; }
+.foot input { width: 1.1rem; height: 1.1rem; accent-color: var(--skynet-red); }
+@media (pointer: coarse) { .foot label { min-height: 2.75rem; } }
+@media (prefers-reduced-motion: reduce) { .hole, .card { transition: none; } .text { animation: none; } }

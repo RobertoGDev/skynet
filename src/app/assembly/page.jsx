@@ -6,6 +6,9 @@ import { DAMAGE, MODELS, STAGES, grade, shuffle, stepsOf } from '../../lib/assem
 import { play, say } from '../audio/engine';
 import { useLanguage } from '../context/LanguageContext';
 import Hud from '../ui/Hud';
+import { UI as TUTORIAL } from '../tutorial/text';
+import Tutorial from '../tutorial/Tutorial';
+import { useTutorial } from '../tutorial/useTutorial';
 import { Alert, Btn, Ending, Kicker, Meter, Panel } from '../ui/Kit';
 import { useGuard } from '../ui/useGuard';
 import s from './assembly.module.css';
@@ -72,8 +75,28 @@ function Lock({ speed, total, done, x, onHit, onMiss }) {
     );
 }
 
-function Workshop({ entry, x, language, onLeave, onAgain }) {
+// Anclaje de prueba dentro del tutorial: fallar no cuesta nada
+const PRACTICE = {
+    es: { hit: 'Anclaje cerrado. Así se hace.', miss: 'Casi. Prueba otra vez.' },
+    en: { hit: 'Clamp closed. That is how it is done.', miss: 'Close. Try again.' }
+};
+function Practice({ x, language, speed }) {
+    const [tries, setTries] = useState({ hits: 0, note: null });
+    const answer = (note) => {
+        play(note === 'hit' ? 'wrench' : 'error', { volume: 0.5 });
+        setTries((old) => ({ hits: old.hits + (note === 'hit'), note }));
+    };
+    return (
+        <>
+            <Lock key={tries.hits} speed={speed} total={1} done={0} x={x} onHit={() => answer('hit')} onMiss={() => answer('miss')} />
+            <p role="status">{tries.note ? PRACTICE[language][tries.note] : ''}</p>
+        </>
+    );
+}
+
+function Workshop({ first, entry, x, language, onLeave, onAgain }) {
     const { model, steps } = entry;
+    const tour = useTutorial('assembly', first);
     const [index, setIndex] = useState(0);
     const [held, setHeld] = useState(null); // índice del componente en la grúa
     const [locks, setLocks] = useState(null); // anclajes cerrados, o null si aún no está colocada
@@ -146,10 +169,11 @@ function Workshop({ entry, x, language, onLeave, onAgain }) {
 
     return (
         <main className={s.workshop}>
+            <div data-tour="bed" className={s.field} aria-hidden="true" />
             <div className={s.bed}>
                 <Bed ref={bed} model={model} steps={steps} index={index} held={held} onPlace={placed} finished={finished} label={x.bed} />
             </div>
-            <Panel title={`${x.plan} ${model.name}`} className={s.plan}>
+            <Panel title={`${x.plan} ${model.name}`} data-tour="plan" className={s.plan}>
                 <Meter label={x.integrity} value={integrity} hot={integrity < 45} />
                 <ol className={s.stages}>
                     {STAGES.map((stage) => (
@@ -167,12 +191,15 @@ function Workshop({ entry, x, language, onLeave, onAgain }) {
                         </li>
                     ))}
                 </ol>
+                <Btn size="small" onClick={tour.show}>
+                    {TUTORIAL[language].open}
+                </Btn>
                 <Btn size="small" onClick={onLeave}>
                     {x.other}
                 </Btn>
             </Panel>
             {finished || broken ? null : (
-                <Panel title={x.tray} className={s.tray}>
+                <Panel title={x.tray} data-tour="tray" className={s.tray}>
                     <Kicker>{x.step(index + 1, steps.length)}</Kicker>
                     <h2>{step.name[language]}</h2>
                     <p>{step.need[language]}</p>
@@ -199,6 +226,7 @@ function Workshop({ entry, x, language, onLeave, onAgain }) {
                     <Lock key={`${index}-${locks}`} speed={model.speed * (1 + index * 0.015)} total={step.locks} done={locks} x={x} onHit={hit} onMiss={() => hurt(DAMAGE.lock, x.missed)} />
                 </div>
             ) : null}
+            {tour.open ? <Tutorial id="assembly" onClose={tour.close} demos={{ lock: <Practice x={x} language={language} speed={model.speed} /> }} /> : null}
             {showEnd ? (
                 <Ending
                     won={!broken}
@@ -229,7 +257,7 @@ export default function AssemblyPage() {
         <div className={s.shell}>
             <Hud alert={2} />
             {game ? (
-                <Workshop key={game.run} entry={game.entry} x={x} language={language} onLeave={() => setGame(null)} onAgain={() => setGame({ ...game, run: game.run + 1 })} />
+                <Workshop key={game.run} first={game.run === 0} entry={game.entry} x={x} language={language} onLeave={() => setGame(null)} onAgain={() => setGame({ ...game, run: game.run + 1 })} />
             ) : (
                 <main className={s.lobby}>
                     <div>

@@ -10,6 +10,8 @@
 .lobby li p { color: var(--dim); max-width: 34ch; margin-bottom: auto; }
 
 .workshop { position: relative; flex: 1; min-height: 40rem; display: grid; grid-template: minmax(0, 1fr) auto / 16rem minmax(0, 1fr) 21rem; grid-template-areas: 'plan . tray' 'plan dock tray'; gap: 1rem; padding: 1rem; overflow: hidden; }
+/* Zona central que ilumina el tutorial */
+.field { grid-area: 1 / 2; pointer-events: none; }
 .bed { position: absolute; inset: 0; }
 .plan { grid-area: plan; align-self: start; }
 .plan > div:last-child { display: grid; gap: 0.9rem; }
@@ -34,6 +36,7 @@
 .track b { position: absolute; left: -2px; top: 0; bottom: 0; width: 4px; background: var(--skynet-red); box-shadow: 0 0 14px 2px var(--skynet-red); }
 
 @media (max-width: 64rem) {
+  .field { grid-area: 1 / 1; }
   .workshop { grid-template: 24rem auto auto auto / minmax(0, 1fr); grid-template-areas: '.' 'dock' 'tray' 'plan'; min-height: 0; overflow: visible; }
   .bed { inset: 0 0 auto; height: 25rem; }
   .dock { justify-self: stretch; width: auto; }

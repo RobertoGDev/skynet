@@ -42,9 +42,9 @@ export function Select({ children, ...rest }) {
     );
 }
 
-export function Panel({ title, critical, flush, className, bodyClassName, children }) {
+export function Panel({ title, critical, flush, className, bodyClassName, children, ...rest }) {
     return (
-        <section className={cx(s.panel, critical && s.critical, className)} aria-label={title}>
+        <section {...rest} className={cx(s.panel, critical && s.critical, className)} aria-label={title}>
             <div className={s.tabs}>
                 <h2 className={s.tab}>{title}</h2>
                 <span className={s.ghost} aria-hidden="true" />
