@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /* Tipografías de la saga: titulares y logotipo en Terminator, texto en Modern Vision */
-@font-face { font-family: 'Terminator'; src: url('/fonts/terminator real nfi.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'Terminator'; src: url('/fonts/terminator-es.woff2') format('woff2'); font-display: swap; }
 @font-face { font-family: 'Modern Vision'; src: url('/fonts/modern-vision.woff2') format('woff2'); font-display: swap; }
 
 /* Consola de Skynet: acero casi negro, estructura en cian frío y rojo solo para lo crítico */
