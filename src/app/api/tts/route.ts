@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { getAuthUser } from '../../../lib/apiGuard';
 import { rateLimit } from '../../../lib/rateLimit';
 
-const ALLOWED_VOICES = ['default', 'roberto'];
+const ALLOWED_VOICES = ['default', 'female'];
 const MAX_TEXT_CHARS = 500;
 
 export async function POST(req: Request) {
@@ -22,10 +22,10 @@ export async function POST(req: Request) {
             return NextResponse.json({ error: 'Texto no válido' }, { status: 400 });
         }
 
-        // El cliente envía 'female'; si la voz no está en la lista se usa la voz por defecto
+        // El cliente envía 'female'; si la voz no está permitida se usa la voz por defecto
         const voice = ALLOWED_VOICES.includes(body?.voice) ? body.voice : 'default';
 
-        // El servicio TTS espera text y voice como parámetros de consulta
+        // Servicio local con Kokoro (tts-backend). Espera text y voice como parámetros de consulta
         const url = new URL(process.env.URL_TTS || 'http://localhost:8003/tts');
         url.searchParams.set('text', text);
         url.searchParams.set('voice', voice);
@@ -39,8 +39,12 @@ export async function POST(req: Request) {
             return NextResponse.json({ error: 'Servicio TTS no disponible' }, { status: 502 });
         }
 
-        // Devuelve { file, url } en la raíz, como espera el cliente
+        // El servicio devuelve { file, url }; el cliente espera data.file en la raíz
         const data = await res.json();
+        if (typeof data?.file !== 'string') {
+            return NextResponse.json({ error: 'Respuesta TTS no válida' }, { status: 502 });
+        }
+
         return NextResponse.json({
             file: data.file,
             timestamp: new Date().toISOString(),
