@@ -2,13 +2,18 @@ import { NextResponse } from 'next/server';
 import { getProvider, streamReply } from '../../../../lib/llm';
 import { getAuthUser } from '../../../../lib/apiGuard';
 import { rateLimit } from '../../../../lib/rateLimit';
+import { authOptions } from '../../../../lib/auth';
+import { RULES, cleanInput, guardReply, leakDetector, seal, unseal, wrap } from '../../../../lib/chatGuard.js';
 import { viewOf } from '../../../../lib/game/engine.js';
 import { describeGame } from '../../../../lib/game/brief.js';
 import { loadGame, recordOf } from '../../../../lib/game/store.js';
 
-const MAX_MESSAGE_CHARS = 1000;
-const MAX_HISTORY_MESSAGES = 10;
-
+// Topes de gasto: cada mensaje cuesta dinero. Se cuentan en memoria y se reinician con el servidor
+const DAY = 24 * 60 * 60_000;
+const DAILY_TOTAL = Number(process.env.SKYNET_CHAT_DAILY) || 150;
+const DAILY_PER_VISITOR = Math.ceil(DAILY_TOTAL / 4);
+const MAX_AT_ONCE = 4;
+let running = 0;
 
 // Modos de personalidad (según la película o fase de la saga). Se eligen con body.mode.
 const MODE_ADDENDA = {
@@ -51,8 +56,10 @@ function warContext(username) {
 }
 
 function buildSystemPrompt(mode) {
-  return `${SKYNET_BASE_PROMPT}\n${MODE_ADDENDA[mode]}\n`;
+  return `${SKYNET_BASE_PROMPT}\n${MODE_ADDENDA[mode]}\n\n${RULES}`;
 }
+const leaks = leakDetector(`${SKYNET_BASE_PROMPT}\n${RULES}`);
+const busy = (error) => NextResponse.json({ error }, { status: 429 });
 
 export async function POST(request) {
   try {
@@ -61,21 +68,22 @@ export async function POST(request) {
       return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
     }
 
-    if (!rateLimit(`chat:${user.name}`, 20, 60_000)) {
-      return NextResponse.json({ error: 'Demasiadas peticiones, espera un momento' }, { status: 429 });
+    if (Number(request.headers.get('content-length')) > 200_000) {
+      return NextResponse.json({ error: 'Mensaje no válido' }, { status: 413 });
+    }
+    // La cuenta de demostración se comparte: también se limita por visitante (IP que pone nginx)
+    const visitor = request.headers.get('x-real-ip') ?? 'local';
+    if (!rateLimit(`chat:${visitor}`, 8, 60_000) || !rateLimit(`chat:${user.name}`, 20, 60_000)) {
+      return busy('Demasiadas peticiones, espera un momento');
     }
 
     const body = await request.json().catch(() => null);
-    const message = typeof body?.message === 'string' ? body.message.trim().slice(0, MAX_MESSAGE_CHARS) : '';
+    const message = cleanInput(body?.message);
     if (!message) {
       return NextResponse.json({ error: 'Mensaje no válido' }, { status: 400 });
     }
-
-    // Solo se aceptan mensajes user/assistant con texto; el resto del body (context) se ignora
-    const history = (Array.isArray(body?.conversationHistory) ? body.conversationHistory : [])
-      .filter((m) => (m?.role === 'user' || m?.role === 'assistant') && typeof m.content === 'string')
-      .slice(-MAX_HISTORY_MESSAGES)
-      .map((m) => ({ role: m.role, content: m.content.slice(0, MAX_MESSAGE_CHARS) }));
+    // Solo cuenta la conversación que firmó este servidor; lo demás del body se ignora
+    const history = unseal(body?.conversation, user.name, authOptions.secret);
 
     if (!getProvider()) {
       return NextResponse.json(
@@ -85,7 +93,12 @@ export async function POST(request) {
     }
 
     // Construir el historial de conversación
-    const messages = [...history, { role: 'user', content: message }];
+    const messages = [...history, { role: 'user', content: wrap(message) }];
+
+    if (running >= MAX_AT_ONCE) return busy('Skynet está ocupada, espera un momento');
+    if (!rateLimit(`chat-dia:${visitor}`, DAILY_PER_VISITOR, DAY) || !rateLimit('chat-dia', DAILY_TOTAL, DAY)) {
+      return busy('Límite diario de mensajes alcanzado');
+    }
 
     const mode = Object.prototype.hasOwnProperty.call(MODE_ADDENDA, body?.mode) ? body.mode : DEFAULT_MODE;
 
@@ -104,13 +117,21 @@ export async function POST(request) {
     const stream = new ReadableStream({
       async start(controller) {
         const send = (event) => controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
+        running += 1;
         try {
-          for await (const event of reply) send(event);
-          send({ type: 'done' });
+          let said = '';
+          for await (const event of guardReply(reply, leaks)) {
+            said = event.type === 'replace' ? event.text : said + event.text;
+            send(event);
+          }
+          const turns = said.trim() ? [...messages, { role: 'assistant', content: said }] : history;
+          send({ type: 'done', conversation: seal(turns, user.name, authOptions.secret) });
         } catch (error) {
           if (upstream.signal.aborted) return;
           console.error('Error al procesar chat con IA:', error);
           send({ type: 'error' });
+        } finally {
+          running -= 1;
         }
         controller.close();
       },
@@ -120,7 +141,7 @@ export async function POST(request) {
     });
 
     return new Response(stream, {
-      headers: { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store' }
+      headers: { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' }
     });
 
   } catch (error) {

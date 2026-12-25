@@ -25,7 +25,7 @@ async function* streamClaude({ system, context, messages, signal }) {
     {
       model: ANTHROPIC_MODEL,
       // Margen para el razonamiento adaptativo (siempre activo en Opus 5.6) y la respuesta corta
-      max_tokens: 4000,
+      max_tokens: 2000,
       // La personalidad es estable y cacheable; el estado de la guerra cambia y va después
       system: [
         { type: 'text', text: system, cache_control: { type: 'ephemeral' } },

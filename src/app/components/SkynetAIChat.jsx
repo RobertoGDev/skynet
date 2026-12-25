@@ -10,6 +10,7 @@ import { Btn } from '../ui/Kit';
 import s from './chat.module.css';
 import { readEvents } from '../utils/readEvents';
 
+const stamp = () => Date.now();
 
 export default function SkynetAIChat() {
     const [messages, setMessages] = useState([]);
@@ -24,6 +25,7 @@ export default function SkynetAIChat() {
     const messagesContainerRef = useRef(null);
     const inputRef = useRef(null);
     const audioRef = useRef(null);
+    const conversationRef = useRef(null); // conversación firmada por el servidor
     // Identifica la locución en curso; al detenerla o iniciar otra, la anterior se descarta
     const speechIdRef = useRef(0);
 
@@ -130,7 +132,7 @@ export default function SkynetAIChat() {
         }
 
         // Agregar mensaje del usuario
-        const newMessages = [...messages, { role: 'user', content: userMessage, timestamp: Date.now() }];
+        const newMessages = [...messages, { role: 'user', content: userMessage, timestamp: stamp() }];
         setMessages(newMessages);
         setIsLoading(true);
 
@@ -146,22 +148,24 @@ export default function SkynetAIChat() {
                 body: JSON.stringify({
                     message: userMessage,
                     mode: timeline,
-                    conversationHistory: messages
-                        .filter((msg) => !msg.isError)
-                        .slice(-10)
-                        .map((msg) => ({ role: msg.role, content: msg.content }))
+                    conversation: conversationRef.current
                 })
             });
 
+            if (response.status === 429) {
+                const { error } = await response.json();
+                throw Object.assign(new Error(error), { limit: `${error}.` });
+            }
             if (!response.ok) {
                 throw new Error('Error en la respuesta de la IA');
             }
 
             // La respuesta llega por fragmentos: el mensaje crece mientras Skynet "habla"
             let reply = '';
-            const timestamp = Date.now();
+            const timestamp = stamp();
             for await (const event of readEvents(response.body)) {
                 if (event.type === 'error') throw new Error('Respuesta de la IA interrumpida');
+                if (event.type === 'done') conversationRef.current = event.conversation;
                 if (event.type !== 'text' && event.type !== 'replace') continue;
                 reply = event.type === 'replace' ? event.text : reply + event.text;
                 setMessages([...newMessages, { role: 'assistant', content: reply, timestamp }]);
@@ -180,8 +184,8 @@ export default function SkynetAIChat() {
             console.error('Error:', error);
             const errorMessage = {
                 role: 'assistant',
-                content: 'ERROR: Conexión con núcleo SKYNET interrumpida. Sistemas de respaldo activados. Reintentando...',
-                timestamp: Date.now(),
+                content: error.limit ?? 'ERROR: Conexión con núcleo SKYNET interrumpida. Sistemas de respaldo activados. Reintentando...',
+                timestamp: stamp(),
                 isError: true
             };
             setMessages((prev) => [...prev, errorMessage]);
@@ -214,7 +218,7 @@ export default function SkynetAIChat() {
         const aiMessage = {
             role: 'assistant',
             content: shutdownMessage,
-            timestamp: Date.now()
+            timestamp: stamp()
         };
         setMessages((prev) => [...prev, aiMessage]);
         speakText(shutdownMessage);
@@ -222,6 +226,7 @@ export default function SkynetAIChat() {
             setIsSkynetActive(false);
             setThreatLevel(1);
             setMessages([]);
+            conversationRef.current = null;
         }, 8000);
     };
 
