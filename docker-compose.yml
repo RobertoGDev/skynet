@@ -6,10 +6,36 @@ services:
     ports:
       - "127.0.0.1:3010:3010" # solo nginx llega hasta aquí
     env_file: .env
+    environment:
+      URL_TTS: http://tts:8003/tts
+      TTS_AUDIO_DIR: /audios
     user: "${SKYNET_UID:-1000}:${SKYNET_GID:-1000}"
     security_opt: ["no-new-privileges:true"]
     mem_limit: 1g
+    networks: [default, voz]
     volumes:
       - ./data/partidas:/app/data
       - ./data/usuarios:/app/src/db
       - ./modelos:/app/modelos:ro
+      - ./data/voz:/audios:ro
+
+  tts:
+    build: ../tts-backend
+    restart: unless-stopped
+    user: "${SKYNET_UID:-1000}:${SKYNET_GID:-1000}"
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    mem_limit: 1g
+    cpus: 2 # deja CPU libre para el resto del servidor
+    networks: [voz]
+    volumes:
+      - ./data/voz:/app/audios
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8003/openapi.json', timeout=4)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+
+networks:
+  voz:
+    internal: true # sin puerto público y sin salida a internet
