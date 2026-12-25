@@ -1,0 +1,254 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
+import { DAMAGE, MODELS, STAGES, grade, shuffle, stepsOf } from '../../lib/assembly/data.js';
+import { play, say } from '../audio/engine';
+import { useLanguage } from '../context/LanguageContext';
+import Hud from '../ui/Hud';
+import { Alert, Btn, Ending, Kicker, Meter, Panel } from '../ui/Kit';
+import { useGuard } from '../ui/useGuard';
+import s from './assembly.module.css';
+
+const Bed = dynamic(() => import('./Bed'), { ssr: false });
+const CATALOG = MODELS.map((model) => ({ model, steps: stepsOf(model) }));
+
+const TEXT = {
+    es: {
+        title: 'Cadena de montaje', intro: 'Elige una unidad. Lee qué necesita cada hueco, coge el componente adecuado y cierra los anclajes cuando el cursor pase por la zona iluminada.',
+        choose: 'Montar', plan: 'Plano', tray: 'Bandeja', integrity: 'Integridad', step: (a, b) => `Pieza ${a} de ${b}`,
+        drag: 'Arrastra la pieza hasta el hueco iluminado', place: 'Colocar', lock: 'Cerrar anclaje', locks: (a, b) => `Anclaje ${a} de ${b}`, lockHint: 'Pulsa cuando el cursor esté en la zona clara',
+        missed: 'Anclaje fuera de sitio.', wrong: 'Componente incompatible.', bed: 'Cama de montaje con la unidad tumbada', other: 'Cambiar de unidad',
+        won: (n) => `${n} operativo`, wonText: (g, i) => `Montaje completado con integridad del ${i}%. Calificación ${g}.`, lost: 'Unidad desechada', lostText: 'Demasiados errores: el chasis ya no sirve. Skynet lo manda a fundición.', again: 'Montar otra', retry: 'Repetir'
+    },
+    en: {
+        title: 'Assembly line', intro: 'Choose a unit. Read what each socket needs, pick the right component and close the clamps when the cursor crosses the lit zone.',
+        choose: 'Build', plan: 'Blueprint', tray: 'Tray', integrity: 'Integrity', step: (a, b) => `Part ${a} of ${b}`,
+        drag: 'Drag the part to the glowing socket', place: 'Place', lock: 'Close clamp', locks: (a, b) => `Clamp ${a} of ${b}`, lockHint: 'Press when the cursor is in the bright zone',
+        missed: 'Clamp out of place.', wrong: 'Incompatible component.', bed: 'Assembly bed with the unit lying down', other: 'Change unit',
+        won: (n) => `${n} online`, wonText: (g, i) => `Assembly finished at ${i}% integrity. Grade ${g}.`, lost: 'Unit scrapped', lostText: 'Too many mistakes: the chassis is useless. Skynet sends it to the smelter.', again: 'Build another', retry: 'Try again'
+    }
+};
+
+const BARS = Array.from({ length: 64 }, (_, i) => 30 + ((i * 37) % 70));
+
+// Cierre: un cursor recorre la pista y hay que pararlo en la zona clara
+function Lock({ speed, total, done, x, onHit, onMiss }) {
+    const track = useRef(null);
+    const cursor = useRef(null);
+    const at = useRef(0);
+    const [zone] = useState(() => 0.16 + Math.random() * 0.52);
+    const width = 0.17;
+
+    useEffect(() => {
+        let raf = 0;
+        const begin = performance.now();
+        const run = (now) => {
+            const phase = (((now - begin) / 1700) * speed) % 2;
+            at.current = phase > 1 ? 2 - phase : phase;
+            if (cursor.current) cursor.current.style.transform = `translateX(${at.current * track.current.clientWidth}px)`;
+            raf = requestAnimationFrame(run);
+        };
+        raf = requestAnimationFrame(run);
+        return () => cancelAnimationFrame(raf);
+    }, [speed]);
+
+    const press = () => (at.current >= zone - 0.012 && at.current <= zone + width + 0.012 ? onHit() : onMiss());
+    return (
+        <div className={s.lock}>
+            <p>
+                <strong>{x.locks(done + 1, total)}</strong> {x.lockHint}
+            </p>
+            <div ref={track} className={s.track} aria-hidden="true">
+                {BARS.map((h, i) => (
+                    <i key={i} style={{ height: `${h}%` }} data-in={(i / 64 >= zone && i / 64 <= zone + width) || undefined} />
+                ))}
+                <b ref={cursor} />
+            </div>
+            <Btn tone="primary" size="big" data-silent="" onClick={press} autoFocus>
+                {x.lock}
+            </Btn>
+        </div>
+    );
+}
+
+function Workshop({ entry, x, language, onLeave, onAgain }) {
+    const { model, steps } = entry;
+    const [index, setIndex] = useState(0);
+    const [held, setHeld] = useState(null); // índice del componente en la grúa
+    const [locks, setLocks] = useState(null); // anclajes cerrados, o null si aún no está colocada
+    const [integrity, setIntegrity] = useState(100);
+    const [note, setNote] = useState(null);
+    const [order, setOrder] = useState(() => shuffle(3));
+    const [showEnd, setShowEnd] = useState(false);
+    const bed = useRef(null);
+    const finished = index >= steps.length;
+    const step = steps[Math.min(index, steps.length - 1)];
+    const broken = integrity <= 0;
+
+    const hurt = (amount, text) => {
+        setIntegrity((v) => Math.max(0, v - amount));
+        setNote(text);
+        play('error');
+        play('zap', { volume: 0.5 });
+        bed.current.sparks('#ff4a2a');
+        if (integrity - amount <= 0) {
+            play('powerdown');
+            stopSoon();
+        }
+    };
+    const stopSoon = () => setTimeout(() => setShowEnd(true), 900);
+
+    const take = (option) => {
+        setHeld(option);
+        setNote(null);
+        play('servo', { volume: 0.8 });
+        play('clamp', { volume: 0.4 });
+    };
+    // La pieza ha llegado al hueco
+    const placed = useCallback(() => {
+        if (held === null) return;
+        if (held === 0) {
+            setLocks(0);
+            play('clamp', { volume: 0.9 });
+            return;
+        }
+        bed.current.eject();
+        setHeld(null);
+        hurt(DAMAGE.part, `${x.wrong} ${step.why[language]}`);
+        if (language === 'es') say('wrong');
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [held, step, x, language, integrity]);
+
+    const hit = () => {
+        const next = locks + 1;
+        bed.current.sparks();
+        play(next % 2 ? 'wrench' : 'drill', { volume: 0.55 });
+        setNote(null);
+        if (next < step.locks) return setLocks(next);
+        setLocks(null);
+        setHeld(null);
+        setOrder(shuffle(3));
+        setIndex(index + 1);
+        setTimeout(() => play('confirm', { volume: 0.7 }), 250);
+        if (index + 1 === steps.length) {
+            play('powerup');
+            setTimeout(() => {
+                play('boom');
+                if (language === 'es') say('online');
+            }, 1500);
+            setTimeout(() => setShowEnd(true), 7500);
+        } else if (steps[index + 1].stage !== step.stage) {
+            play('sonar', { volume: 0.6 });
+            if (language === 'es') setTimeout(() => say('installed'), 500);
+        }
+    };
+
+    return (
+        <main className={s.workshop}>
+            <div className={s.bed}>
+                <Bed ref={bed} model={model} steps={steps} index={index} held={held} onPlace={placed} finished={finished} label={x.bed} />
+            </div>
+            <Panel title={`${x.plan} ${model.name}`} className={s.plan}>
+                <Meter label={x.integrity} value={integrity} hot={integrity < 45} />
+                <ol className={s.stages}>
+                    {STAGES.map((stage) => (
+                        <li key={stage.id} data-on={!finished && step.stage === stage.id ? '' : undefined}>
+                            <h3>{stage.name[language]}</h3>
+                            <ul>
+                                {steps.map((item, i) =>
+                                    item.stage === stage.id ? (
+                                        <li key={item.id} data-state={i < index ? 'done' : i === index ? 'now' : 'todo'}>
+                                            {item.name[language]}
+                                        </li>
+                                    ) : null
+                                )}
+                            </ul>
+                        </li>
+                    ))}
+                </ol>
+                <Btn size="small" onClick={onLeave}>
+                    {x.other}
+                </Btn>
+            </Panel>
+            {finished || broken ? null : (
+                <Panel title={x.tray} className={s.tray}>
+                    <Kicker>{x.step(index + 1, steps.length)}</Kicker>
+                    <h2>{step.name[language]}</h2>
+                    <p>{step.need[language]}</p>
+                    <div className={s.options}>
+                        {order.map((option) => (
+                            <Btn key={option} wide aria-pressed={held === option} disabled={locks !== null} onClick={() => take(option)}>
+                                {step.options[option][language]}
+                            </Btn>
+                        ))}
+                    </div>
+                    {note ? <Alert>{note}</Alert> : null}
+                </Panel>
+            )}
+            {held !== null && locks === null && !broken ? (
+                <div className={s.dock}>
+                    <p>{x.drag}</p>
+                    <Btn tone="primary" onClick={() => bed.current.place()}>
+                        {x.place}
+                    </Btn>
+                </div>
+            ) : null}
+            {locks !== null && !broken ? (
+                <div className={s.dock}>
+                    <Lock key={`${index}-${locks}`} speed={model.speed * (1 + index * 0.015)} total={step.locks} done={locks} x={x} onHit={hit} onMiss={() => hurt(DAMAGE.lock, x.missed)} />
+                </div>
+            ) : null}
+            {showEnd ? (
+                <Ending
+                    won={!broken}
+                    title={broken ? x.lost : x.won(model.name)}
+                    actions={
+                        <>
+                            <Btn tone="primary" size="big" onClick={broken ? onAgain : onLeave}>
+                                {broken ? x.retry : x.again}
+                            </Btn>
+                            {broken ? <Btn onClick={onLeave}>{x.other}</Btn> : null}
+                        </>
+                    }>
+                    <p>{broken ? x.lostText : x.wonText(grade(integrity), integrity)}</p>
+                </Ending>
+            ) : null}
+        </main>
+    );
+}
+
+export default function AssemblyPage() {
+    const allowed = useGuard();
+    const { language } = useLanguage();
+    const [game, setGame] = useState(null); // { entry, run }
+    const x = TEXT[language] ?? TEXT.es;
+    if (!allowed) return null;
+
+    return (
+        <div className={s.shell}>
+            <Hud alert={2} />
+            {game ? (
+                <Workshop key={game.run} entry={game.entry} x={x} language={language} onLeave={() => setGame(null)} onAgain={() => setGame({ ...game, run: game.run + 1 })} />
+            ) : (
+                <main className={s.lobby}>
+                    <div>
+                        <h1>{x.title}</h1>
+                        <p>{x.intro}</p>
+                    </div>
+                    <ul>
+                        {CATALOG.map((entry) => (
+                            <li key={entry.model.id}>
+                                <h2>{entry.model.name}</h2>
+                                <p>{entry.model.about[language]}</p>
+                                <Btn tone={entry.model.id === 't800' ? 'primary' : undefined} onClick={() => setGame({ entry, run: 0 })}>
+                                    {x.choose} {entry.model.name}
+                                </Btn>
+                            </li>
+                        ))}
+                    </ul>
+                </main>
+            )}
+        </div>
+    );
+}

@@ -1,0 +1,27 @@
+Free for commercial use, no attribution needed: https://soundza.com/license
+If this project is shared publicly, a link to soundza.com is appreciated, e.g. 'Sound effects: soundza.com'.
+
+- siren.mp3 — "Deep Electronic Alarm Siren" — https://soundza.com/sound/deep-electronic-alarm-siren
+- key.mp3 — "Mechanical Keyboard Key Press" — https://soundza.com/sound/mechanical-keyboard-key-press
+- confirm.mp3 — "Confirm Ui Beep" — https://soundza.com/sound/confirm-ui-beep
+- error.mp3 — "Access Denied Buzz" — https://soundza.com/sound/access-denied-buzz
+- servo.mp3 — "Robot 5" — https://soundza.com/sound/robot-5
+- zap.mp3 — "Crisp Electric Zap" — https://soundza.com/sound/crisp-electric-zap
+- wrench.mp3 — "Air Impact Wrench Tightening" — https://soundza.com/sound/air-impact-wrench-tightening
+- drill.mp3 — "Power Drill Usage" — https://soundza.com/sound/power-drill-usage
+- boom.mp3 — "Dark Boom Impact" — https://soundza.com/sound/dark-boom-impact
+- explosion.mp3 — "Huge Distant Sub Explosion" — https://soundza.com/sound/huge-distant-sub-explosion
+- powerup.mp3 — "Machine Power Up" — https://soundza.com/sound/machine-power-up
+- powerdown.mp3 — "Electric Power Down" — https://soundza.com/sound/electric-power-down
+- ambience.mp3 — "Sci Fi Engine Room Drone" — https://soundza.com/sound/sci-fi-engine-room-drone
+- door.mp3 — "Sci Fi Door Open" — https://soundza.com/sound/sci-fi-door-open
+- glitch.mp3 — "Bitcrushed Digital Glitch" — https://soundza.com/sound/bitcrushed-digital-glitch
+- tick.mp3 — "Confirmation Beep Ping" — https://soundza.com/sound/confirmation-beep-ping
+- airraid.mp3 — "Classic Air Raid Siren" — https://soundza.com/sound/classic-air-raid-siren
+- nuclear.mp3 — "Nuclear Alarm" — https://soundza.com/sound/nuclear-alarm
+- bomb1.mp3 — "Bomb Explosion Far" — https://soundza.com/sound/bomb-explosion-far
+- bomb2.mp3 — "Distant Metallic Explosion" — https://soundza.com/sound/distant-metallic-explosion
+- bomb3.mp3 — "Distant Bomb Hit" — https://soundza.com/sound/distant-bomb-hit
+- whistle.mp3 — "Falling Meteor Whistle Descending Pitch" — https://soundza.com/sound/falling-meteor-whistle-descending-pitch [AI-generated]
+
+Generados con IA en Soundza: clamp.mp3, launch.mp3, sonar.mp3

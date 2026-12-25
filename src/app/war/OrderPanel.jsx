@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { Btn } from '../ui/Kit';
 import { COST } from '../../lib/game/engine.js';
 import styles from './war.module.css';
 
@@ -37,17 +38,17 @@ export default function OrderPanel({ sector, game, x, act, busy, onSelect }) {
                     {x.force}: <strong>{sector.force ?? x.unknown}</strong>
                     {sector.connor ? <strong className={styles.connor}>{x.connorHere}</strong> : null}
                 </p>
-                <button type="button" className={styles.action} disabled={locked || game.energy < COST.scan} onClick={() => act({ type: 'scan', sector: sector.id })}>
-                    {x.scan} <span>{COST.scan}</span>
-                </button>
+                <Btn cost={`E ${COST.scan}`}  size="small" wide disabled={locked || game.energy < COST.scan} onClick={() => act({ type: 'scan', sector: sector.id })}>
+                    {x.scan} 
+                </Btn>
                 <p className={styles.hint}>{x.scanHint}</p>
-                <button
-                    type="button"
-                    className={styles.action}
+                <Btn cost={`E ${COST.t1000}`}
+                    
+                    size="small" wide
                     disabled={locked || game.energy < COST.t1000 || sector.intel < 1}
                     onClick={() => act({ type: 't1000', sector: sector.id })}>
-                    {x.t1000} <span>{COST.t1000}</span>
-                </button>
+                    {x.t1000} 
+                </Btn>
                 <p className={styles.hint}>{x.t1000Hint}</p>
                 <h3>{x.attackFrom}</h3>
                 {fronts.length ? (
@@ -88,9 +89,9 @@ export default function OrderPanel({ sector, game, x, act, busy, onSelect }) {
             <Stepper label={x.quantity} value={count} min={1} max={maxBuild} onChange={setAmount} />
             <div className={styles.pair}>
                 {['t800', 'hk'].map((unit) => (
-                    <button key={unit} type="button" className={styles.action} disabled={locked || game.energy < COST[unit] * count} onClick={() => build(unit)}>
-                        {count} {unit === 'hk' ? 'HK' : 'T-800'} <span>{COST[unit] * count}</span>
-                    </button>
+                    <Btn cost={`E ${COST[unit] * count}`} key={unit}  size="small" wide disabled={locked || game.energy < COST[unit] * count} onClick={() => build(unit)}>
+                        {count} {unit === 'hk' ? 'HK' : 'T-800'} 
+                    </Btn>
                 ))}
             </div>
             <p className={styles.hint}>{x.buildHint(COST)}</p>

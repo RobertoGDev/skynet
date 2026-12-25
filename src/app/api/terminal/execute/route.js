@@ -6,7 +6,8 @@ import { getAuthUser } from '../../../../lib/apiGuard';
 import { rateLimit } from '../../../../lib/rateLimit';
 
 const ALLOWED_SCRIPTS = new Set(['skynet_system.sh']);
-const RUN_TIMEOUT_MS = 60_000;
+const LANGUAGES = new Set(['es', 'en']);
+const RUN_TIMEOUT_MS = 90_000;
 
 const escapeHtml = (text) =>
   text
@@ -16,21 +17,12 @@ const escapeHtml = (text) =>
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
 
+const COLORS = { '0;31': 'red', '1;33': 'amber', '0;36': 'ice', '1;37': 'white', 1: 'bold' };
+
 // Se escapa el HTML ANTES de convertir los códigos ANSI: los códigos ANSI no
 // contienen caracteres HTML, así que los <span> generados no quedan escapados.
 const ansiToHtml = (text) =>
-  text
-    .replace(/\u001b\[0;31m/g, '<span style="color:#ff2a2a; text-shadow: 0 0 5px #ff0000;">')
-    .replace(/\u001b\[0;32m/g, '<span style="color:#33ff99; text-shadow: 0 0 5px #00cc66;">')
-    .replace(/\u001b\[1;33m/g, '<span style="color:#ffcc00; text-shadow: 0 0 5px #ff9900;">')
-    .replace(/\u001b\[0;34m/g, '<span style="color:#4d88ff; text-shadow: 0 0 5px #0066ff;">')
-    .replace(/\u001b\[0;35m/g, '<span style="color:#ff66cc; text-shadow: 0 0 5px #ff33bb;">')
-    .replace(/\u001b\[0;36m/g, '<span style="color:#66ffff; text-shadow: 0 0 5px #00cccc;">')
-    .replace(/\u001b\[1;37m/g, '<span style="color:#e6e6e6; text-shadow: 0 0 5px #ffffff;">')
-    .replace(/\u001b\[1m/g, '<span style="font-weight:bold; text-shadow: 0 0 2px currentColor;">')
-    .replace(/\u001b\[5m/g, '<span style="animation: blink 0.8s infinite; text-shadow: 0 0 8px currentColor;">')
-    .replace(/\u001b\[0m/g, '</span>')
-    .replace(/\u001b\[\d+(;\d+)*m/g, '</span>');
+  text.replace(/\u001b\[([\d;]*)m/g, (_, code) => (COLORS[code] ? `<span data-c="${COLORS[code]}">` : '</span>'));
 
 export async function POST(req) {
   try {
@@ -46,6 +38,7 @@ export async function POST(req) {
 
     const body = await req.json().catch(() => null);
     const script = body?.script;
+    const language = LANGUAGES.has(body?.language) ? body.language : 'es';
 
     if (!ALLOWED_SCRIPTS.has(script)) {
       return NextResponse.json({ error: 'Script no autorizado' }, { status: 403 });
@@ -61,30 +54,19 @@ export async function POST(req) {
     const writer = stream.writable.getWriter();
     const send = (html) => writer.write(encoder.encode(html)).catch(() => {});
 
-    const child = spawn('bash', [scriptPath, '--silent'], { cwd: process.cwd(), stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn('bash', [scriptPath, language, '--marks'], { cwd: process.cwd(), stdio: ['ignore', 'pipe', 'pipe'] });
 
     // Matar el proceso si se agota el tiempo o el cliente se desconecta
     const timer = setTimeout(() => child.kill('SIGKILL'), RUN_TIMEOUT_MS);
     req.signal?.addEventListener('abort', () => child.kill('SIGKILL'));
 
-    child.stdout.on('data', (data) => {
-      send(ansiToHtml(escapeHtml(data.toString())));
-    });
-
-    child.stderr.on('data', (data) => {
-      send(`<span style="color:#ff2a2a; text-shadow: 0 0 5px #ff0000;">${escapeHtml(data.toString())}</span>`);
-    });
-
-    child.on('error', (error) => {
-      send(`<br><span style="color:#ff2a2a; text-shadow: 0 0 5px #ff0000;">${escapeHtml(error.message)}</span><br>`);
-    });
-
-    child.on('close', async (code) => {
+    child.stdout.setEncoding('utf8');
+    child.stdout.on('data', (data) => send(ansiToHtml(escapeHtml(data))));
+    child.stderr.setEncoding('utf8');
+    child.stderr.on('data', (data) => console.error('skynet_system.sh:', data));
+    child.on('error', (error) => console.error('No se pudo ejecutar el script:', error));
+    child.on('close', async () => {
       clearTimeout(timer);
-      if (code !== 0) {
-        send(`<br><span style="color:#ff2a2a; text-shadow: 0 0 5px #ff0000;">El proceso terminó con código ${code}</span><br>`);
-      }
-      send(`<br><span style="color:#33ff99; text-shadow: 0 0 5px #00cc66;">Sesión iniciada: ${escapeHtml(user.name)} - Terminal list</span><br>`);
       await writer.close().catch(() => {});
     });
 

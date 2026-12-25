@@ -1,0 +1,19 @@
+.chat { height: 100%; display: flex; flex-direction: column; min-height: 0; }
+.head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; padding: 0.75rem 1.25rem 0.75rem 1rem; border-bottom: 1px solid var(--line-soft); }
+.head p { color: var(--dim); font-size: 0.8125rem; }
+.head div { display: flex; gap: 0.4rem; }
+.messages { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 1rem; display: flex; flex-direction: column; gap: 0.9rem; }
+.intro { margin: auto; max-width: 40ch; text-align: center; display: grid; gap: 0.75rem; justify-items: center; font-size: 1rem; }
+.lens { width: 7rem; height: 7rem; border-radius: 50%; background: radial-gradient(circle, #fff 0 4%, #ff6a52 8%, #e01703 22%, #4a0701 46%, #0a0a0a 58%, #66757a 61% 66%, #12181a 68% 74%, #4b585c 75% 78%, transparent 79%); box-shadow: 0 0 4rem rgb(from var(--skynet-red) r g b / 0.4); animation: watch 4s ease-in-out infinite; }
+@keyframes watch { 50% { box-shadow: 0 0 6rem rgb(from var(--skynet-red) r g b / 0.75); } }
+.messages article { max-width: 85%; padding: 0.65rem 0.9rem; border-left: 3px solid var(--skynet-red); background: linear-gradient(90deg, rgb(from var(--skynet-red) r g b / 0.2), rgb(from var(--skynet-red) r g b / 0.05)); }
+.messages article[data-role='user'] { align-self: flex-end; border-left: 0; border-right: 3px solid var(--ice); background: linear-gradient(270deg, rgb(from var(--ice) r g b / 0.2), rgb(from var(--ice) r g b / 0.05)); }
+.messages article header { display: flex; justify-content: space-between; gap: 1.5rem; color: var(--dim); font-size: 0.75rem; margin-bottom: 0.2rem; }
+.messages article p { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.9375rem; }
+.thinking { color: var(--skynet-red); animation: think 1s steps(3) infinite; }
+@keyframes think { 50% { opacity: 0.35; } }
+.form { display: flex; gap: 0.6rem; padding: 0.75rem 1rem 1rem; }
+.form input { flex: 1; min-width: 0; min-height: 2.75rem; padding: 0 0.9rem; color: var(--ink); font: 1rem var(--text); background: rgb(from var(--ice) r g b / 0.07); border: 1px solid var(--line); border-left: 4px solid var(--skynet-red); border-radius: 0; }
+.form input::placeholder { color: var(--dim); }
+.form input:focus-visible { outline: 2px solid var(--ice); outline-offset: 1px; }
+@media (max-width: 44rem) { .form { flex-direction: column; } }

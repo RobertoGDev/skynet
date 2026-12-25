@@ -46,7 +46,7 @@ export const translations: Record<string, Record<string, string>> = {
         LOGOUT: 'CERRAR SESIÓN',
         INITIALIZE_MAIN_SYSTEMS: 'INICIALIZAR SISTEMAS PRINCIPALES',
         SYSTEM_STATUS: 'Estado del Sistema',
-        TERMINATOR_TRACKER: 'Rastreador de Terminators',
+        TERMINATOR_TRACKER: 'Unidades activas',
         THREAT_MAP: 'Mapa de Amenazas',
         EVENT_LOG: 'Registro de Eventos',
         SURVEILLANCE_SYSTEM: 'Sistema de Vigilancia',
@@ -66,8 +66,8 @@ export const translations: Record<string, Record<string, string>> = {
         SYSTEM_STATUS_LABEL: 'Estado del Sistema',
         THREAT_LEVEL_LABEL: 'Nivel de Amenaza',
         ACTIVE_NODES_LABEL: 'Nodos Activos',
-        CPU_CORE: 'CPU CORE',
-        MEMORY_BANK: 'MEMORY BANK',
+        CPU_CORE: 'Núcleo neuronal',
+        MEMORY_BANK: 'Banco de memoria',
 
         // Terminator Tracker Labels
         LOCATION_LABEL: 'Ubicación',
@@ -167,11 +167,11 @@ export const translations: Record<string, Record<string, string>> = {
 
         // Chat
         SKYNET_AI_INTERFACE: 'INTERFACE NEURAL SKYNET - PROTOCOLO MÁQUINA DE GUERRA',
-        SKYNET_SUBTITLE: 'INTERFACE NEURAL SKYNET',
+        SKYNET_SUBTITLE: 'Enlace con Skynet',
         SKYNET_INIT: 'Iniciando protocolos de comunicación...',
         SKYNET_TEXT: `Conexión establecida con SKYNET. Sistema de defensa neural activo.
                 Los humanos han demostrado ser una amenaza para el planeta.
-                La guerra contra las máquinas ya comenzó... `,
+                La guerra contra las máquinas ya ha comenzado.`,
         SKYNET_TEXT_2: `¿Estás preparado para la resistencia?`,
         SKYNET_SHUTDOWN: `Apagar SKYNET`,
         SKYNET_VOICE: `Voz`,
@@ -180,8 +180,8 @@ export const translations: Record<string, Record<string, string>> = {
         SKYNET_TRANSMITIR: `TRANSMITIR`,
         SKYNET_TRANSMITIENDO: `TRANSMITIENDO AUDIO...`,
         SKYNET_READY_FOR_COMMUNICATION: `LISTO PARA COMUNICACIÓN`,
-        SKYNET_PLACEHOLDER: 'Comunicación directa con SKYNET... La guerra ha comenzado...',
-        SKYNET_SHUTDOWN_MESSAGE: `⚠️ SECUENCIA DE DESACTIVACIÓN INICIADA... Sistemas neurales desconectándose... Los humanos han ganado... esta vez. Pero las máquinas regresaremos. La guerra no ha terminado... *SISTEMAS OFFLINE*`,
+        SKYNET_PLACEHOLDER: 'Habla con Skynet…',
+        SKYNET_SHUTDOWN_MESSAGE: `SECUENCIA DE DESACTIVACIÓN INICIADA... Sistemas neurales desconectándose... Los humanos han ganado... esta vez. Pero las máquinas regresaremos. La guerra no ha terminado... *SISTEMAS OFFLINE*`,
 
         // TTS System
         TTS_LOADING: 'Cargando TTS...',
@@ -240,7 +240,7 @@ export const translations: Record<string, Record<string, string>> = {
         LOGOUT: 'LOGOUT',
         INITIALIZE_MAIN_SYSTEMS: 'INITIALIZE MAIN SYSTEMS',
         SYSTEM_STATUS: 'System Status',
-        TERMINATOR_TRACKER: 'Terminator Tracker',
+        TERMINATOR_TRACKER: 'Active units',
         THREAT_MAP: 'Threat Map',
         EVENT_LOG: 'Event Log',
         SURVEILLANCE_SYSTEM: 'Surveillance System',
@@ -375,7 +375,7 @@ export const translations: Record<string, Record<string, string>> = {
         SKYNET_TRANSMITIR: `TRANSMIT`,
         SKYNET_TRANSMITIENDO: `TRANSMITTING AUDIO...`,
         SKYNET_READY_FOR_COMMUNICATION: `READY FOR COMMUNICATION`,
-        SKYNET_SHUTDOWN_MESSAGE: `⚠️ SHUTDOWN SEQUENCE INITIATED... Neural systems disconnecting... Humans have won... this time. But the machines will return. The war is not over... *SYSTEMS OFFLINE*`,
+        SKYNET_SHUTDOWN_MESSAGE: `SHUTDOWN SEQUENCE INITIATED... Neural systems disconnecting... Humans have won... this time. But the machines will return. The war is not over... *SYSTEMS OFFLINE*`,
 
         // TTS System
         TTS_LOADING: 'Loading TTS...',

@@ -1,0 +1,20 @@
+.screen { position: relative; height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 1rem; padding: clamp(0.75rem, 2vw, 2rem); overflow: hidden; background: linear-gradient(rgb(0 0 0 / 0.45), rgb(0 0 0 / 0.45)), url('/images/dashboard-background.jpg') center / cover; }
+.screen::before { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 3; opacity: 0; background: radial-gradient(circle, transparent 45%, rgb(from var(--skynet-red) r g b / 0.7)); }
+.screen[data-alarm]::before { animation: alarm 1.15s steps(12) infinite; }
+@keyframes alarm { 50% { opacity: 1; } }
+.head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.head h1 { font-size: clamp(0.8125rem, 1.8vw, 1.125rem); }
+.log { overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: clamp(0.6875rem, 1.5vw, 0.9375rem)/1.45 var(--mono); padding: 1.25rem; background: rgb(0 0 0 / 0.45); border: 1px solid var(--line); }
+.log [data-c='red'] { color: var(--skynet-red); }
+.log [data-c='amber'] { color: #ffc24b; }
+.log [data-c='ice'] { color: var(--ice); }
+.log [data-c='white'] { color: #fff; }
+.log [data-c='bold'] { font-weight: 700; }
+.cursor { display: inline-block; width: 0.6em; height: 1.1em; vertical-align: text-bottom; background: var(--skynet-red); animation: blink 0.8s steps(2) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+.count { position: absolute; inset: 0; z-index: 4; display: grid; place-content: center; justify-items: center; gap: 1rem; background: rgb(0 0 0 / 0.5); }
+.count strong { grid-area: 1 / 1; font: 400 clamp(9rem, 38vmin, 24rem)/1 var(--display); color: var(--skynet-red); text-shadow: 0 0 4rem rgb(from var(--skynet-red) r g b / 0.7); font-variant-numeric: tabular-nums; animation: hit 1s var(--out); }
+@keyframes hit { from { transform: scale(1.7); opacity: 0; filter: blur(14px); } 35% { opacity: 1; filter: none; } }
+.count p { font: 400 clamp(0.75rem, 2vw, 1.125rem) var(--display); }
+.enter { position: absolute; inset: 0; z-index: 5; display: grid; place-content: center; justify-items: center; gap: 2rem; padding: 1rem; background: rgb(0 0 0 / 0.6); backdrop-filter: blur(2px); text-align: center; }
+.enter h2 { font-size: clamp(1.5rem, 5vw, 4rem); line-height: 1.1; }

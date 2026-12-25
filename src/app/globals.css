@@ -1,338 +1,64 @@
 @import "tailwindcss";
 
-@font-face {
-  font-family: 'Modern Vision';
-  src: url('/fonts/modern-vision.woff2') format('woff2');
-  font-weight: normal;
-  font-style: normal;
-  font-display: swap;
-}
+/* Tipografías de la saga: titulares y logotipo en Terminator, texto en Modern Vision */
+@font-face { font-family: 'Terminator'; src: url('/fonts/terminator real nfi.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'Modern Vision'; src: url('/fonts/modern-vision.woff2') format('woff2'); font-display: swap; }
 
-@font-face {
-  font-family: 'Terminator';
-  src: url('/fonts/terminator real nfi.woff2') format('woff2');
-  font-weight: normal;
-  font-style: normal;
-  font-display: swap;
-}
-
+/* Consola de Skynet: acero casi negro, estructura en cian frío y rojo solo para lo crítico */
 :root {
-  --background: #000000;
-  --foreground: var(--skynet-red);
-  --font-modern: 'Modern Vision', sans-serif;
-  --font-terminator: 'Terminator', sans-serif;
-  --skynet-red: #ff0000;
-  --skynet-blue: #00ffff;
-  --skynet-green: #00ff00;
-  --panel-bg: rgba(0, 20, 40, 0.9);
-  --panel-border: var(--skynet-red);
+  --void: #040607;
+  --plate: #0a0f11;
+  --plate-2: #11181b;
+  --ice: #7fd6e6;
+  --ice-deep: #2c6f7e;
+  --skynet-red: #ff2e1c;
+  --ink: #e3ecee;
+  --dim: #93a3a8;
+  --line: rgb(from var(--ice) r g b / 0.24);
+  --line-soft: rgb(from var(--ice) r g b / 0.1);
+  --display: 'Terminator', 'Modern Vision', sans-serif;
+  --text: 'Modern Vision', sans-serif;
+  --mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  --out: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-modern);
-  --font-heading: var(--font-terminator);
+  --font-sans: var(--text);
+  --font-heading: var(--display);
+  --font-mono: var(--mono);
 }
 
+/* Líneas temporales: cambian la luz de la consola */
+html[data-skin='rotm'] { --ice: #7fb0ff; --ice-deep: #2b4f94; --skynet-red: #ff3d5a; --void: #04060a; --plate: #0a0d14; --plate-2: #111725; }
+html[data-skin='salvation'] { --ice: #d3b98d; --ice-deep: #75572f; --skynet-red: #ff5a1f; --void: #070605; --plate: #100e0b; --plate-2: #1a1712; --dim: #a59d92; }
+
+html { color-scheme: dark; background: var(--void); }
 body {
-  background: 
-    url('/images/dashboard-background.jpg'),
-    radial-gradient(ellipse at center, rgba(0, 100, 200, 0.3) 0%, transparent 50%),
-    radial-gradient(ellipse at 80% 20%, rgb(from var(--skynet-red) r g b / 0.2) 0%, transparent 50%),
-    radial-gradient(ellipse at 20% 80%, rgba(0, 255, 255, 0.2) 0%, transparent 50%),
-    linear-gradient(135deg, #000014 0%, #000428 50%, #004e92 100%);
-  background-size: cover, auto, auto, auto, auto;
-  background-position: center, center, 80% 20%, 20% 80%, center;
-  background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, no-repeat;
-  background-attachment: fixed;
-  color: var(--foreground);
-  font-family: var(--font-modern);
+  min-height: 100dvh;
+  color: var(--ink);
+  font-family: var(--text);
+  font-size: 0.875rem;
+  line-height: 1.5;
   overflow-x: hidden;
-}
-
-/* Efectos de circuitos y líneas de conexión */
-body::before {
-  content: '';
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: 
-    url("data:image/svg+xml,%3Csvg width='100' height='100' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M10 10 L90 10 L90 90 L10 90 Z' stroke='%23ff0000' stroke-width='0.5' fill='none' opacity='0.1'/%3E%3C/svg%3E");
-  z-index: -1;
-  opacity: 0.3;
-}
-
-/* Superposición para mejorar la legibilidad */
-body::after {
-  content: '';
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: rgba(0, 0, 0, 0.6);
-  z-index: -1;
-}
-
-h1, h2, h3, h4, h5, h6 {
-  font-family: var(--font-terminator);
-  letter-spacing: 2px;
-  text-transform: uppercase;
-  color: var(--skynet-red);
-  text-shadow: 0 0 10px var(--skynet-red);
-}
-
-.panel {
-  background: linear-gradient(135deg, rgba(0, 20, 40, 0.85) 0%, rgba(0, 10, 20, 0.20) 100%);
-  border: 2px solid var(--panel-border);
-  border-radius: 8px;
-  box-shadow: 
-    0 0 20px rgb(from var(--skynet-red) r g b / 0.4),
-    inset 0 0 20px rgb(from var(--skynet-red) r g b / 0.08);
-  position: relative;
-  overflow: hidden;
-}
-
-.panel::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 2px;
-  background: linear-gradient(90deg, transparent, var(--skynet-red), transparent);
-  animation: scan 3s linear infinite;
-}
-
-@keyframes scan {
-  0% { transform: translateX(-100%); }
-  100% { transform: translateX(100%); }
-}
-
-@keyframes scan-vertical {
-  0% { 
-    top: 0%;
-    opacity: 0;
-  }
-  10% {
-    opacity: 1;
-  }
-  90% {
-    opacity: 1;
-  }
-  100% { 
-    top: 100%;
-    opacity: 0;
-  }
-}
-
-@keyframes blink {
-  0%, 50% { opacity: 1; }
-  51%, 100% { opacity: 0.3; }
-}
-
-.blink {
-  animation: blink 1s infinite;
-}
-
-.scrollbar-thin {
-  scrollbar-width: thin;
-}
-
-.scrollbar-track-gray-800::-webkit-scrollbar-track {
-  background: rgb(31, 41, 55);
-}
-
-.scrollbar-thumb-red-500::-webkit-scrollbar-thumb {
-  background: rgb(239, 68, 68);
-  border-radius: 4px;
-}
-
-.scrollbar-thumb-red-500::-webkit-scrollbar-thumb:hover {
-  background: rgb(220, 38, 38);
-}
-
-/* Estilos para el mapa */
-.leaflet-popup-content-wrapper {
-  background: rgba(0, 0, 0, 0.9) !important;
-  border: 1px solid var(--skynet-red) !important;
-  border-radius: 4px !important;
-}
-
-.leaflet-popup-tip {
-  background: rgba(0, 0, 0, 0.9) !important;
-  border: 1px solid var(--skynet-red) !important;
-}
-
-.panel-header {
-  background: linear-gradient(90deg, rgb(from var(--skynet-red) r g b / 0.7), rgb(from var(--skynet-red) r g b / 0.3));
-  color: white;
-  padding: 8px 16px;
-  font-family: var(--font-terminator);
-  font-size: 14px;
-  text-transform: uppercase;
-  letter-spacing: 1px;
-  border-bottom: 1px solid var(--skynet-red);
-  text-shadow: 0 0 5px var(--skynet-red);
-  backdrop-filter: blur(4px);
-}
-
-/* Efectos de brillo para elementos activos */
-.glow-red {
-  box-shadow: 0 0 10px var(--skynet-red);
-  border-color: var(--skynet-red);
-}
-
-.glow-blue {
-  box-shadow: 0 0 10px var(--skynet-blue);
-  border-color: var(--skynet-blue);
-}
-
-.glow-green {
-  box-shadow: 0 0 10px var(--skynet-green);
-  border-color: var(--skynet-green);
-}
-
-/* Estilos mejorados para scroll del registro de eventos */
-.scrollbar-thin::-webkit-scrollbar {
-  width: 8px;
-}
-
-.scrollbar-track-gray-900\/50::-webkit-scrollbar-track {
-  background: rgba(17, 24, 39, 0.5);
-  border-radius: 4px;
-}
-
-.scrollbar-thumb-red-500\/70::-webkit-scrollbar-thumb {
-  background: rgba(239, 68, 68, 0.7);
-  border-radius: 4px;
-  border: 1px solid rgb(from var(--skynet-red) r g b / 0.3);
-  box-shadow: 0 0 5px rgb(from var(--skynet-red) r g b / 0.5);
-}
-
-.scrollbar-thumb-red-500\/70:hover::-webkit-scrollbar-thumb {
-  background: rgba(220, 38, 38, 0.8);
-  box-shadow: 0 0 8px rgb(from var(--skynet-red) r g b / 0.7);
-}
-
-.scrollbar-corner-gray-900::-webkit-scrollbar-corner {
-  background: rgb(17, 24, 39);
-}
-
-/* Animación de onda para las barras de progreso horizontales */
-@keyframes wave {
-  0% {
-    transform: translateX(-100%);
-    opacity: 0.8;
-  }
-  50% {
-    opacity: 1;
-  }
-  100% {
-    transform: translateX(300%);
-    opacity: 0.8;
-  }
-}
-
-/* Efecto de pulso mejorado para las barras */
-@keyframes progress-pulse {
-  0% {
-    box-shadow: 0 0 5px rgb(from var(--skynet-red) r g b / 0.4);
-  }
-  50% {
-    box-shadow: 0 0 25px rgb(from var(--skynet-red) r g b / 0.8);
-  }
-  100% {
-    box-shadow: 0 0 5px rgb(from var(--skynet-red) r g b / 0.4);
-  }
-}
-
-/* Variante para la barra de memoria (azul) */
-@keyframes progress-pulse-blue {
-  0% {
-    box-shadow: 0 0 5px rgba(0, 150, 255, 0.4);
-  }
-  50% {
-    box-shadow: 0 0 25px rgba(0, 150, 255, 0.8);
-  }
-  100% {
-    box-shadow: 0 0 5px rgba(0, 150, 255, 0.4);
-  }
-}
-
-/* Efectos de texto Terminator */
-.text-shadow {
-  text-shadow: 0 0 8px currentColor;
-}
-
-/* Efecto de scan más agresivo para barras Terminator */
-@keyframes scan {
-  0% { 
-    transform: translateX(-100%); 
-    opacity: 0;
-  }
-  10% {
-    opacity: 1;
-  }
-  90% {
-    opacity: 1;
-  }
-  100% { 
-    transform: translateX(400%); 
-    opacity: 0;
-  }
-}
-
-
-/* Skins por línea temporal. Tailwind lee sus rojos de estas variables,
-   así que cambiarlas recolorea toda la interfaz. */
-html[data-skin='rotm'] {
-  --skynet-red: #2f8dff;
-  --skynet-blue: #b9dcff;
-  --color-red-200: #d3e8ff;
-  --color-red-300: #a9d1ff;
-  --color-red-400: #6fb3ff;
-  --color-red-500: #2f8dff;
-  --color-red-600: #1f6fd6;
-  --color-red-700: #1a56a8;
-  --color-red-800: #153f7a;
-  --color-red-900: #0d2850;
-}
-
-html[data-skin='salvation'] {
-  --skynet-red: #d0752b;
-  --skynet-blue: #a9b0b3;
-  --skynet-green: #a8a48a;
-  --panel-bg: rgba(18, 17, 16, 0.92);
-  --color-red-200: #e6ded4;
-  --color-red-300: #cdbfae;
-  --color-red-400: #dd9a5e;
-  --color-red-500: #d0752b;
-  --color-red-600: #a3571f;
-  --color-red-700: #7c4319;
-  --color-red-800: #55311a;
-  --color-red-900: #33231a;
-}
-
-html[data-skin='salvation'] body::after {
   background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='.22'/%3E%3C/svg%3E"),
-    rgba(10, 9, 8, 0.82);
+    linear-gradient(var(--line-soft) 1px, transparent 1px) 0 0 / 100% 3rem,
+    linear-gradient(90deg, var(--line-soft) 1px, transparent 1px) 0 0 / 3rem 100%,
+    radial-gradient(90rem 40rem at 70% -10%, rgb(from var(--ice-deep) r g b / 0.28), transparent 70%),
+    var(--void);
 }
+h1, h2, h3 { font-family: var(--display); font-weight: 400; text-transform: uppercase; letter-spacing: 2px; text-wrap: balance; }
+::selection { background: var(--skynet-red); color: #fff; }
+button, a, select, input { touch-action: manipulation; }
+:focus-visible { outline: 2px solid var(--ice); outline-offset: 3px; }
+* { scrollbar-width: thin; scrollbar-color: var(--ice-deep) transparent; }
 
-html[data-skin='salvation'] .panel {
-  background: linear-gradient(135deg, rgba(24, 22, 20, 0.92), rgba(10, 9, 8, 0.6));
-}
+.leaflet-container { background: #05090a !important; font-family: var(--text) !important; }
+/* Cartografía de OpenStreetMap virada a pantalla nocturna */
+.dark-tiles { filter: invert(1) grayscale(1) sepia(0.35) hue-rotate(150deg) brightness(0.62) contrast(1.35); }
+.leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--plate) !important; color: var(--ink) !important; border: 1px solid var(--line); border-radius: 0 !important; }
+.leaflet-control-attribution { background: rgb(0 0 0 / 0.6) !important; color: var(--dim) !important; }
+.leaflet-control-attribution a { color: var(--ink) !important; }
 
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-  }
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }

@@ -6,11 +6,10 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { COST, TEMPORAL_MIN_TURN, isVictory } from '../../lib/game/engine.js';
-import LanguageSelector from '../components/LanguageSelector';
-import TimelineSelector from '../components/TimelineSelector';
-import { useAudio } from '../context/AudioContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useTimeline } from '../context/useTimeline';
+import Hud from '../ui/Hud';
+import { Btn } from '../ui/Kit';
 import { playSfx } from '../utils/sfx';
 import OrderPanel from './OrderPanel';
 import { TEXT } from './text';
@@ -34,9 +33,6 @@ function soundFor(events, outcome) {
     return keys.has('build') || keys.has('move') ? 'servo' : 'order';
 }
 
-// La fuente Terminator no tiene tildes ni eñe: en titulares se usa la letra base
-const plain = (text) => text.normalize('NFD').replace(/\p{M}/gu, '');
-
 function Ending({ game, record, x, busy, onRestart, onClose }) {
     const dialog = useRef(null);
     useEffect(() => {
@@ -46,19 +42,19 @@ function Ending({ game, record, x, busy, onRestart, onClose }) {
 
     return (
         <dialog ref={dialog} className={styles.ending} aria-label={title} data-won={isVictory(game.outcome) || undefined} onClose={onClose}>
-            <h2>{plain(title)}</h2>
+            <h2>{title}</h2>
             <p>{story}</p>
             <p className={styles.score}>
                 {x.score} <strong>{game.score}</strong>
             </p>
             <p>{x.record(record)}</p>
             <div className={styles.pair}>
-                <button type="button" className={styles.primary} disabled={busy} onClick={onRestart}>
+                <Btn tone="primary" wide disabled={busy} onClick={onRestart}>
                     {x.restart}
-                </button>
-                <button type="button" className={styles.action} onClick={() => dialog.current.close()}>
+                </Btn>
+                <Btn size="small" wide onClick={() => dialog.current.close()}>
                     {x.seeMap}
-                </button>
+                </Btn>
             </div>
         </dialog>
     );
@@ -68,7 +64,6 @@ export default function WarPage() {
     const { status } = useSession();
     const router = useRouter();
     const { language } = useLanguage();
-    const { isPlaying, toggleAudio } = useAudio();
     const timeline = useTimeline();
     const x = TEXT[language] ?? TEXT.es;
 
@@ -123,7 +118,7 @@ export default function WarPage() {
             } else if (fresh.some((e) => e.key === 'attack_won')) {
                 setSelected(action.to);
             }
-            if (isPlaying) playSfx(soundFor(fresh, body.game.outcome));
+            playSfx(soundFor(fresh, body.game.outcome));
             return true;
         } catch (e) {
             setError(e.message);
@@ -157,9 +152,9 @@ export default function WarPage() {
                         <li key={rule}>{rule}</li>
                     ))}
                 </ul>
-                <button type="button" className={styles.primary} disabled={busy} onClick={() => act({ type: 'new' })}>
+                <Btn tone="primary" wide disabled={busy} onClick={() => act({ type: 'new' })}>
                     {x.begin}
-                </button>
+                </Btn>
                 {errorText ? <p role="alert">{errorText}</p> : null}
                 <Link href="/dashboard">{x.back}</Link>
             </main>
@@ -174,6 +169,8 @@ export default function WarPage() {
     };
 
     return (
+        <div className={styles.shell}>
+        <Hud alert={Math.min(5, 1 + Math.ceil(game.turn / 5))} />
         <main className={styles.war}>
             <Globe
                 sectors={game.sectors}
@@ -188,25 +185,17 @@ export default function WarPage() {
 
             <header className={styles.top}>
                 <h1>{x.title}</h1>
-                <nav>
-                    <Link href="/dashboard">{x.back}</Link>
-                    <button
-                        type="button"
-                        onClick={() => {
-                            setChatOpened(true);
-                            chat.current.showModal();
-                        }}>
-                        {x.talk}
-                    </button>
-                    <button type="button" onClick={toggleAudio}>
-                        {isPlaying ? x.soundOn : x.soundOff}
-                    </button>
-                    <button type="button" disabled={busy} onClick={restart}>
-                        {x.restart}
-                    </button>
-                    <TimelineSelector />
-                    <LanguageSelector />
-                </nav>
+                <Btn
+                    size="small"
+                    onClick={() => {
+                        setChatOpened(true);
+                        chat.current.showModal();
+                    }}>
+                    {x.talk}
+                </Btn>
+                <Btn size="small" disabled={busy} onClick={restart}>
+                    {x.restart}
+                </Btn>
             </header>
 
             <section className={styles.status} aria-label={x.turn}>
@@ -236,16 +225,16 @@ export default function WarPage() {
                         </dd>
                     </div>
                 </dl>
-                <button type="button" className={styles.primary} disabled={busy || game.outcome !== null} onClick={() => act({ type: 'endTurn' })}>
+                <Btn tone="primary" wide disabled={busy || game.outcome !== null} onClick={() => act({ type: 'endTurn' })}>
                     {x.endTurn}
-                </button>
-                <button
-                    type="button"
-                    className={styles.action}
+                </Btn>
+                <Btn cost={`E ${COST.temporal}`}
+                    
+                    size="small" wide
                     disabled={busy || game.outcome !== null || game.orders < 1 || game.temporalUsed || game.turn < TEMPORAL_MIN_TURN || game.energy < COST.temporal}
                     onClick={() => act({ type: 'temporal' })}>
-                    {x.temporal} <span>{COST.temporal}</span>
-                </button>
+                    {x.temporal} 
+                </Btn>
                 <p className={styles.hint}>{game.temporalUsed ? x.temporalUsed : x.temporalHint}</p>
                 <h2>{x.sectorList}</h2>
                 <ul className={styles.sectors}>
@@ -264,7 +253,7 @@ export default function WarPage() {
                 <p className={styles.owner} data-owner={sector.owner}>
                     {sector.owner === 'skynet' ? x.yours : x.enemy}
                 </p>
-                <h2 id="sector-name">{plain(x.names[sector.id])}</h2>
+                <h2 id="sector-name">{x.names[sector.id]}</h2>
                 {errorText ? (
                     <p className={styles.error} role="alert">
                         {errorText}
@@ -292,11 +281,12 @@ export default function WarPage() {
             {game.outcome && !endingSeen ? <Ending game={game} record={record} x={x} busy={busy} onRestart={restart} onClose={() => setEndingSeen(true)} /> : null}
 
             <dialog ref={chat} className={styles.chat} aria-label={x.talk}>
-                <button type="button" className={styles.action} onClick={() => chat.current.close()}>
+                <Btn size="small" wide onClick={() => chat.current.close()}>
                     {x.close}
-                </button>
+                </Btn>
                 <div>{chatOpened ? <SkynetAIChat /> : null}</div>
             </dialog>
         </main>
+        </div>
     );
 }

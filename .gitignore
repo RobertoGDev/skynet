@@ -46,3 +46,6 @@ package-lock.json
 
 # partidas guardadas
 /data/
+
+# modelos 3D de terceros, con licencia propia
+/modelos/*.glb

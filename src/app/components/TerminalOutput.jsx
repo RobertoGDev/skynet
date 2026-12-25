@@ -1,213 +1,154 @@
 'use client';
 
-import { useEffect, useState, useRef } from 'react';
-import { useSession } from 'next-auth/react';
-import { useRouter } from 'next/navigation';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { duck, loop, play, say, startRaid, stopLoop, stopRaid } from '../audio/engine';
 import { useLanguage } from '../context/LanguageContext';
+import { Btn } from '../ui/Kit';
+import s from './terminal.module.css';
 
-export default function TerminalOutput({ onInitializeSystem }) {
+const TEXT = {
+    es: { title: 'Consola de arranque', skip: 'Saltar', count: 'Autonomía total', ready: 'Skynet está en línea', enter: 'Entrar en el sistema', failed: 'La secuencia de arranque no responde.' },
+    en: { title: 'Startup console', skip: 'Skip', count: 'Full autonomy', ready: 'Skynet is online', enter: 'Enter the system', failed: 'The startup sequence is not responding.' }
+};
+const MARK = /\[\[(\w+):(\w+)\]\]/g;
+const LOUD = { siren: 0.35, airraid: 0.4, nuclear: 0.55, explosion: 0.9, confirm: 0.4, tick: 0.5 };
+
+export default function TerminalOutput({ onDone }) {
+    const { language } = useLanguage();
+    const x = TEXT[language] ?? TEXT.es;
     const [output, setOutput] = useState('');
-    const [isLoading, setIsLoading] = useState(true);
-    const [showOverlay, setShowOverlay] = useState(false);
-    const { t } = useLanguage();
-    const terminalRef = useRef(null);
-    const { data: session } = useSession();
-    const router = useRouter();
+    const [count, setCount] = useState(null);
+    const [alarm, setAlarm] = useState(false);
+    const [shake, setShake] = useState({ hits: 0, force: 1 });
+    const [finished, setFinished] = useState(false);
+    const [failed, setFailed] = useState(false);
+    const log = useRef(null);
+    const lastKey = useRef(0);
 
-    useEffect(() => {
-        // Simulación de estática de TV al inicio
-        setOutput('<span style="opacity: 0.8; color: var(--skynet-red); animation: static 0.1s infinite;">Inicializando interfaz de Skynet...</span>');
-
-        // Simular la ejecución del script skynet_system.sh
-        const fetchScriptOutput = async () => {
-            try {
-                setIsLoading(true);
-
-                // Aquí simularemos la ejecución del script con una llamada a la API
-                const response = await fetch('/api/terminal/execute', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify({
-                        script: 'skynet_system.sh',
-                        user: session?.user?.name
-                    })
-                });
-
-                if (!response.ok) {
-                    throw new Error('Error al ejecutar el script');
-                }
-
-                // Los datos que vendrían del script real
-                const reader = response.body.getReader();
-                let decoder = new TextDecoder();
-                let buffer = '';
-
-                while (true) {
-                    const { value, done } = await reader.read();
-                    if (done) break;
-
-                    const chunk = decoder.decode(value, { stream: true });
-                    // Filtrar los caracteres de control ANSI para limpiar pantalla
-                    const cleanedChunk = chunk.replace(/\u001b\[H\u001b\[2J\u001b\[3J/g, '');
-                    buffer += cleanedChunk;
-
-                    // Actualizar la salida completa
-                    setOutput(buffer);
-
-                    // Hacer scroll al final del terminal
-                    if (terminalRef.current) {
-                        terminalRef.current.scrollTop = terminalRef.current.scrollHeight;
-                    }
-                }
-            } catch (error) {
-                console.error(t('GENERAL_ERROR'), error);
-                setOutput((prev) => prev + `\n<span style="color:var(--skynet-red); text-shadow: 0 0 5px var(--skynet-red);">ERROR: ${error.message}</span>`);
-            } finally {
-                setIsLoading(false);
-                setTimeout(() => {
-                    setShowOverlay(true);
-                }, 1500);
+    // Lo que el script pide a la escena: sonidos, voces, alarmas y cuenta atrás
+    const perform = useCallback(
+        (kind, value) => {
+            if (kind === 'fx') {
+                play(value, { volume: LOUD[value] ?? 0.8 });
+                if (value === 'explosion' || value === 'boom') setShake((last) => ({ hits: last.hits + 1, force: 1 }));
             }
-        };
-
-        if (session?.user) {
-            fetchScriptOutput();
-        }
-    }, [session]);
+            if (kind === 'say' && language === 'es') say(value);
+            if (kind === 'alarm') {
+                setAlarm(value === 'on');
+                duck(value === 'on');
+                if (value === 'on') loop('siren', 0.3);
+                else stopLoop('siren');
+            }
+            if (kind === 'count') {
+                setCount(value === 'end' ? null : Number(value));
+                // La alarma nuclear no calla hasta entrar en la interfaz
+                loop('nuclear', value === 'end' ? 0.32 : 0.5);
+                if (value === 'end') {
+                    startRaid((near) => near > 0.35 && setShake((last) => ({ hits: last.hits + 1, force: near * 0.8 })));
+                } else {
+                    play('tick', { volume: 0.9, rate: Number(value) <= 3 ? 1.5 : 1 });
+                    play('boom', { volume: Number(value) <= 3 ? 0.7 : 0.3 });
+                }
+            }
+        },
+        [language]
+    );
 
     useEffect(() => {
-        // Control del scroll cuando se muestra la capa superpuesta
-        if (showOverlay && terminalRef.current) {
-            // Hacer scroll hacia arriba cuando aparece la capa
-            terminalRef.current.scrollTop = 0;
+        const request = new AbortController();
+        (async () => {
+            const response = await fetch('/api/terminal/execute', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ script: 'skynet_system.sh', language }),
+                signal: request.signal
+            });
+            if (!response.ok) throw new Error(`Terminal: ${response.status}`);
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder();
+            let text = '';
+            let pending = '';
+            for (;;) {
+                const { value, done } = await reader.read();
+                if (done) break;
+                pending += decoder.decode(value, { stream: true });
+                // Una marca o etiqueta puede llegar partida en dos: se guarda para el siguiente trozo
+                const open = Math.max(pending.lastIndexOf('[['), pending.lastIndexOf('<'));
+                const cut = open >= 0 && !/\]\]|>/.test(pending.slice(open)) ? open : pending.length;
+                const chunk = pending.slice(0, cut);
+                pending = pending.slice(cut);
+                const visible = chunk.replace(MARK, (_, kind, name) => {
+                    perform(kind, name);
+                    return '';
+                });
+                if (!visible) continue;
+                text += visible;
+                setOutput(text);
+                // Un golpe de tecla por carácter que se posa en pantalla
+                if (/\S/.test(visible.replace(/<[^>]*>/g, '')) && performance.now() - lastKey.current > 28) {
+                    lastKey.current = performance.now();
+                    play('key', { volume: 0.35, rate: 0.9 + Math.random() * 0.35 });
+                }
+            }
+            setFinished(true);
+        })().catch((error) => {
+            if (error.name === 'AbortError') return;
+            console.error(error);
+            setFailed(true);
+            setFinished(true);
+        });
+        return () => {
+            request.abort();
+            stopLoop(undefined, 0.6);
+            stopRaid();
+            duck(false);
+        };
+    }, [language, perform]);
 
-            // Bloquear el scroll aplicando un estilo al contenedor
-            terminalRef.current.style.overflow = 'hidden';
-        } else if (terminalRef.current) {
-            // Restaurar el scroll cuando se quita la capa
-            terminalRef.current.style.overflow = 'auto';
-        }
-    }, [showOverlay]);
+    useEffect(() => {
+        log.current.scrollTop = log.current.scrollHeight;
+    }, [output]);
 
-    // Función para preservar los saltos de línea en el HTML
-    const formatOutput = (text) => {
-        // Reemplazar los saltos de línea con <br> para mantener el formato pero permitir que el texto fluya horizontalmente
-        return { __html: text.replace(/\n/g, '<br>') };
-    };
+    // Alterna la animación sin remontar la consola
+    useEffect(() => {
+        if (!shake.hits) return;
+        const node = log.current;
+        const to = (px, py) => ({ transform: `translate(${px * shake.force}px,${py * shake.force}px)` });
+        const run = matchMedia('(prefers-reduced-motion: reduce)').matches
+            ? null
+            : node.animate([{ transform: 'none' }, to(-10, 6), to(9, -7), to(-6, -3), { transform: 'none' }], { duration: 520 });
+        return () => run?.cancel();
+    }, [shake]);
 
     return (
-        <div className="w-full h-full">
-            <style jsx global>{`
-                @keyframes scan {
-                    0% {
-                        box-shadow: 0 -100vh 0 rgb(from var(--skynet-red) r g b / 0.2) inset;
-                    }
-                    50% {
-                        box-shadow: 0 100vh 0 rgb(from var(--skynet-red) r g b / 0.2) inset;
-                    }
-                    100% {
-                        box-shadow: 0 -100vh 0 rgb(from var(--skynet-red) r g b / 0.2) inset;
-                    }
-                }
-
-                @keyframes blink {
-                    0%,
-                    100% {
-                        opacity: 1;
-                    }
-                    50% {
-                        opacity: 0.3;
-                    }
-                }
-
-                @keyframes static {
-                    0% {
-                        opacity: 0.8;
-                    }
-                    50% {
-                        opacity: 0.6;
-                    }
-                    100% {
-                        opacity: 0.8;
-                    }
-                }
-
-                @keyframes pulse {
-                    0%,
-                    100% {
-                        box-shadow: 0 0 10px rgb(from var(--skynet-red) r g b / 0.8);
-                    }
-                    50% {
-                        box-shadow: 0 0 20px rgb(from var(--skynet-red) r g b / 1);
-                    }
-                }
-            `}</style>
-
-            <div
-                className="font-mono text-[9px] md:text-sm text-red-500 bg-black p-4 h-full overflow-auto whitespace-pre-wrap relative"
-                style={{
-                    minHeight: '60vh',
-                    maxHeight: '80vh',
-                    fontFamily: "'terminator real nfi', 'modern-vision', monospace",
-                    animation: 'scan 6s linear infinite',
-                    background: 'linear-gradient(to bottom, #000000, #080000)',
-                    borderRadius: '5px',
-                    boxShadow: '0 0 15px rgb(from var(--skynet-red) r g b / 0.5), inset 0 0 20px rgb(from var(--skynet-red) r g b / 0.2)',
-                    border: '1px solid rgb(from var(--skynet-red) r g b / 0.5)'
-                }}
-                ref={terminalRef}>
-                {/* Efecto de líneas de escaneo */}
-                <div
-                    className="absolute top-0 left-0 w-full h-full pointer-events-none"
-                    style={{
-                        backgroundImage: 'linear-gradient(transparent 50%, rgb(from var(--skynet-red) r g b / 0.05) 50%)',
-                        backgroundSize: '100% 4px',
-                        zIndex: 1
-                    }}></div>
-
-                {isLoading && (
-                    <div className="flex items-center mb-2 z-10 relative">
-                        <div className="animate-pulse mr-2 text-red-600">▋</div>
-                        <span className="text-red-600">Inicializando sistema SKYNET...</span>
-                    </div>
-                )}
-
-                {/* Renderizar la salida completa como HTML en un solo elemento */}
-                <div className="relative z-10" dangerouslySetInnerHTML={formatOutput(output)} />
-
-                {!isLoading && (
-                    <div className="flex items-center mt-2 z-10 relative">
-                        <span className="text-red-600 mr-2 font-bold">{session?.user?.rank || 'usuario'}</span>
-                        <span className="text-red-400 mr-1">@skynet-terminal:~$</span>
-                        <div className="animate-pulse text-red-600">▋</div>
-                    </div>
-                )}
-
-                {/* Capa superpuesta con botón de acceso */}
-                {showOverlay && (
-                    <div
-                        className="absolute inset-0 flex items-center justify-center z-20"
-                        style={{
-                            backgroundColor: 'rgba(0, 0, 0, 0.7)',
-                            backdropFilter: 'blur(2px)'
-                        }}>
-                        <button
-                            className="bg-red-800 text-white px-6 py-3 rounded-md font-bold tracking-wider uppercase"
-                            style={{
-                                fontFamily: "'terminator real nfi', 'modern-vision', monospace",
-                                animation: 'pulse 1.5s infinite',
-                                border: '1px solid rgb(from var(--skynet-red) r g b / 0.8)',
-                                boxShadow: '0 0 15px rgb(from var(--skynet-red) r g b / 0.8)',
-                                textShadow: '0 0 5px rgb(from var(--skynet-red) r g b / 0.8)'
-                            }}
-                            onClick={onInitializeSystem}>
-                            Acceso al Sistema
-                        </button>
-                    </div>
+        <main className={s.screen} data-alarm={alarm || undefined}>
+            <div className={s.head}>
+                <h1>{x.title}</h1>
+                {finished ? null : (
+                    <Btn size="small" onClick={onDone}>
+                        {x.skip}
+                    </Btn>
                 )}
             </div>
-        </div>
+            <div ref={log} className={s.log} tabIndex={0} role="log" aria-live="off" aria-label={x.title}>
+                {/* El servidor escapa el HTML antes de añadir los colores */}
+                <span dangerouslySetInnerHTML={{ __html: output }} />
+                <span className={s.cursor} aria-hidden="true" />
+            </div>
+            {count === null ? null : (
+                <div className={s.count} role="timer" aria-label={`${x.count}: ${count}`}>
+                    <strong key={count}>{count}</strong>
+                    <p>{x.count}</p>
+                </div>
+            )}
+            {finished ? (
+                <div className={s.enter}>
+                    <h2>{failed ? x.failed : x.ready}</h2>
+                    <Btn tone="primary" size="big" onClick={onDone} autoFocus>
+                        {x.enter}
+                    </Btn>
+                </div>
+            ) : null}
+        </main>
     );
 }
