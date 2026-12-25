@@ -25,15 +25,17 @@ export const authOptions = {
         username: { label: 'Identificador', type: 'text', placeholder: 'TECH-COM ID' },
         password: { label: 'Código de acceso', type: 'password', placeholder: 'CÓDIGO DE ACCESO' },
       },
-      async authorize(credentials) {
+      async authorize(credentials, req) {
         const username = typeof credentials?.username === 'string' ? credentials.username.trim() : '';
         const password = typeof credentials?.password === 'string' ? credentials.password : '';
         if (!username || !password || username.length > 64 || password.length > 128) {
           return null;
         }
 
-        // Máximo 5 intentos cada 15 minutos por usuario
-        if (!rateLimit(`login:${username}`, 5, 15 * 60_000)) {
+        // 5 intentos cada 15 minutos por visitante (IP que pone nginx), para que nadie deje
+        // fuera a los demás; y un tope amplio por cuenta contra ataques desde muchas IP
+        const visitor = req?.headers?.['x-real-ip'] ?? 'local';
+        if (!rateLimit(`login:${visitor}:${username}`, 5, 15 * 60_000) || !rateLimit(`login:${username}`, 100, 15 * 60_000)) {
           console.warn(`Demasiados intentos de acceso para ${username}`);
           return null;
         }

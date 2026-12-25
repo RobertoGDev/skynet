@@ -12,6 +12,8 @@ import { loadGame, recordOf } from '../../../../lib/game/store.js';
 const DAY = 24 * 60 * 60_000;
 const DAILY_TOTAL = Number(process.env.SKYNET_CHAT_DAILY) || 150;
 const DAILY_PER_VISITOR = Math.ceil(DAILY_TOTAL / 4);
+const GUEST = 'guest'; // rango de la cuenta compartida: no puede agotar el cupo de las demás
+const DAILY_GUEST = Math.ceil(DAILY_TOTAL / 3);
 const MAX_AT_ONCE = 4;
 let running = 0;
 
@@ -96,6 +98,9 @@ export async function POST(request) {
     const messages = [...history, { role: 'user', content: wrap(message) }];
 
     if (running >= MAX_AT_ONCE) return busy('Skynet está ocupada, espera un momento');
+    if (user.rank === GUEST && !rateLimit('chat-dia:guest', DAILY_GUEST, DAY)) {
+      return busy('Límite diario de mensajes para invitados alcanzado');
+    }
     if (!rateLimit(`chat-dia:${visitor}`, DAILY_PER_VISITOR, DAY) || !rateLimit('chat-dia', DAILY_TOTAL, DAY)) {
       return busy('Límite diario de mensajes alcanzado');
     }
