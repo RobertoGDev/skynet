@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { signIn } from 'next-auth/react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { play, say, unlock } from '../audio/engine';
 import { useLanguage } from '../context/LanguageContext';
@@ -114,7 +115,9 @@ export default function LoginPage() {
                         </form>
                     </Panel>
                 )}
-                <p className={s.foot}>{t('RESTRICTED_ACCESS')}</p>
+                <p className={s.foot}>
+                    {t('RESTRICTED_ACCESS')} <Link href="/creditos">{language === 'en' ? 'Credits' : 'Créditos'}</Link>
+                </p>
             </div>
         </main>
     );

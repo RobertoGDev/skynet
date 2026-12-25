@@ -129,6 +129,9 @@ export default function DashboardPage() {
                         <Situation />
                     </div>
                 </Panel>
+                <footer className={s.credits}>
+                    <Link href="/creditos">{language === 'en' ? 'Credits' : 'Créditos'}</Link>
+                </footer>
             </main>
         </>
     );

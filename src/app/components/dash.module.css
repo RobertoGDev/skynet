@@ -4,6 +4,9 @@
 .log { grid-column: span 5; } .cams { grid-column: span 7; } .ops { grid-column: 1 / -1; }
 .stack { display: grid; gap: 1rem; align-content: start; }
 .loading { min-height: 60dvh; display: grid; place-items: center; color: var(--dim); }
+.credits { grid-column: 1 / -1; text-align: center; }
+.credits a { display: inline-block; padding: 0.5rem 0.75rem; color: var(--ice); text-decoration: underline; text-underline-offset: 0.2em; }
+.credits a:hover { color: #fff; }
 
 .missions { grid-column: 1 / -1; display: grid; grid-template-columns: 1.35fr 1fr 1fr 1fr; gap: 1px; background: var(--line); border: 1px solid var(--line); }
 .missions a { position: relative; display: grid; gap: 0.35rem; align-content: end; min-height: 8.5rem; padding: 1rem 1.1rem; background: linear-gradient(160deg, var(--plate-2), var(--plate)); overflow: hidden; }

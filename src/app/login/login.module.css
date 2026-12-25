@@ -13,6 +13,8 @@
 .field input:focus-visible { outline: 2px solid var(--ice); outline-offset: 2px; border-left-color: var(--skynet-red); }
 .checks { display: grid; gap: 0.75rem; }
 .foot { color: var(--dim); font-size: 0.8125rem; }
+.foot a { display: inline-block; padding: 0.4rem 0.5rem; color: var(--ice); text-decoration: underline; text-underline-offset: 0.2em; }
+.foot a:hover { color: #fff; }
 @media (max-width: 52rem) {
   .page { grid-template-columns: 1fr; align-content: start; }
   .figure { min-height: 40dvh; mask-image: linear-gradient(#000 70%, transparent); }

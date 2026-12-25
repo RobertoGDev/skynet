@@ -1,0 +1,11 @@
+.page { max-width: 72rem; margin: 0 auto; padding: clamp(1.25rem, 4vw, 3.5rem) clamp(0.9rem, 3vw, 2rem) 3rem; }
+.head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.head h1 { font-size: clamp(1.5rem, 5vw, 2.75rem); line-height: 1.4; }
+.intro { margin: 0.5rem 0 2rem; font-size: 1rem; color: var(--dim); }
+.list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); gap: 1.5rem; }
+.work { font-size: 1.125rem; }
+.page a[href^='http'] { color: var(--ice); text-decoration: underline; text-underline-offset: 0.2em; overflow-wrap: anywhere; }
+.page a[href^='http']:hover { color: #fff; }
+.facts { display: grid; grid-template-columns: auto 1fr; gap: 0.25rem 1rem; margin-top: 0.6rem; }
+.facts dt, .changes { color: var(--dim); }
+.changes { margin-top: 0.6rem; }
