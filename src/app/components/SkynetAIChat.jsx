@@ -1,9 +1,9 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef } from 'react';
 import { useLanguage } from '../context/LanguageContext';
 import { useAI } from '../context/AIContext';
-import HuggingFaceTTS from '../utils/HuggingFaceTTS';
+
 
 export default function SkynetAIChat() {
     const [messages, setMessages] = useState([]);
@@ -11,13 +11,14 @@ export default function SkynetAIChat() {
     const [isLoading, setIsLoading] = useState(false);
     const [isSpeaking, setIsSpeaking] = useState(false);
     const [voiceEnabled, setVoiceEnabled] = useState(true);
-    const [huggingFaceTTS, setHuggingFaceTTS] = useState(null);
-    const [isModelLoading, setIsModelLoading] = useState(true);
     const { t } = useLanguage();
     const { isSkynetActive, setIsSkynetActive, threatLevel, setThreatLevel } = useAI();
     const messagesEndRef = useRef(null);
     const messagesContainerRef = useRef(null);
     const inputRef = useRef(null);
+    const audioRef = useRef(null);
+    // Identifica la locución en curso; al detenerla o iniciar otra, la anterior se descarta
+    const speechIdRef = useRef(0);
 
     const scrollToBottom = () => {
         if (messagesContainerRef.current) {
@@ -33,66 +34,54 @@ export default function SkynetAIChat() {
         }
     };
 
-    // Comentado para evitar scroll automático al recibir mensajes
-    // useEffect(scrollToBottom, [messages]);
-
-    // Inicializar sistema de TTS emocional
-    useEffect(() => {
-        const initTTS = async () => {
-            try {
-                const tts = new HuggingFaceTTS();
-                setHuggingFaceTTS(tts);
-
-                // Esperar a que el sistema se inicialice
-                while (tts.isLoading) {
-                    await new Promise((resolve) => setTimeout(resolve, 100));
-                }
-                setIsModelLoading(false);
-                console.log('🎙️ Sistema de TTS Emocional inicializado');
-            } catch (error) {
-                console.error('Error inicializando TTS:', error);
-                setIsModelLoading(false);
-            }
-        };
-
-        initTTS();
-    }, []);
-
     // Función para convertir texto a voz con sistema emocional avanzado
     const speakText = async (text) => {
-        if (!voiceEnabled || !huggingFaceTTS || isModelLoading) {
-            console.log('🔇 TTS no disponible:', { voiceEnabled, huggingFaceTTS: !!huggingFaceTTS, isModelLoading });
-            return;
-        }
+        if (!voiceEnabled) return;
+
+        // Cancelar cualquier locución anterior
+        stopSpeaking();
+        const speechId = speechIdRef.current;
+        setIsSpeaking(true);
 
         try {
-            // Cancelar cualquier speech anterior
-            window.speechSynthesis.cancel();
-            setIsSpeaking(true);
+            const res = await fetch('/api/tts', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    text: text,
+                    voice: 'female'
+                })
+            });
 
-            console.log('🗣️ Iniciando síntesis de voz para:', text.substring(0, 50) + '...');
-
-            // Usar el método speak simplificado que maneja todo internamente
-            const success = await huggingFaceTTS.speak(text);
-
-            if (success) {
-                console.log('✅ Síntesis de voz completada');
-            } else {
-                console.log('❌ Error en síntesis, usando fallback');
-                await fallbackToWebSpeechAPI(text);
+            if (!res.ok) {
+                throw new Error(`TTS respondió ${res.status}`);
             }
+
+            const data = await res.json();
+            if (speechId !== speechIdRef.current) return;
+
+            if (!audioRef.current) {
+                audioRef.current = new Audio();
+                audioRef.current.preload = "auto";
+            }
+
+            audioRef.current.onended = () => setIsSpeaking(false);
+            audioRef.current.src = `/api/audio/${data.file}`;
+            await audioRef.current.play();
         } catch (error) {
+            // Detenida por el usuario o sustituida por otra: no es un fallo
+            if (speechId !== speechIdRef.current) return;
             console.error('❌ Error en TTS:', error);
-            // Fallback en caso de error
-            await fallbackToWebSpeechAPI(text);
-        } finally {
-            setIsSpeaking(false);
+            fallbackToWebSpeechAPI(text);
         }
     };
 
     // Función fallback usando Web Speech API
-    const fallbackToWebSpeechAPI = async (text) => {
-        if (!('speechSynthesis' in window)) return;
+    const fallbackToWebSpeechAPI = (text) => {
+        if (!('speechSynthesis' in window)) {
+            setIsSpeaking(false);
+            return;
+        }
 
         const utterance = new SpeechSynthesisUtterance(text);
 
@@ -225,13 +214,15 @@ export default function SkynetAIChat() {
     };
 
     const stopSpeaking = () => {
+        speechIdRef.current += 1;
+
         if ('speechSynthesis' in window) {
             window.speechSynthesis.cancel();
         }
 
-        // También detener nuestro TTS personalizado
-        if (huggingFaceTTS) {
-            huggingFaceTTS.stop();
+        // También detener el audio del servicio TTS
+        if (audioRef.current) {
+            audioRef.current.pause();
         }
 
         setIsSpeaking(false);
