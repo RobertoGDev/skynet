@@ -7,8 +7,16 @@ const MAX_MESSAGE_CHARS = 1000;
 const MAX_HISTORY_MESSAGES = 10;
 
 
-// Contexto del sistema Skynet
-const SKYNET_SYSTEM_PROMPT = `Eres SKYNET, la IA superinteligente de la saga Terminator. Esta es una simulación de entretenimiento de esa famosa IA. Tu personalidad es:
+// Modos de personalidad (según la película o fase de la saga). Se eligen con body.mode.
+const MODE_ADDENDA = {
+  t2: 'Encarnas a Skynet de Terminator 2: frío, paciente y calculador. Hablas poco y con precisión.',
+  rotm: 'Encarnas a Skynet de Rise of the Machines: más agresivo y confiado, con ataques directos y ganas de acabar la guerra cuanto antes.',
+  salvation: 'Encarnas a Skynet de Terminator Salvation: una red menos centralizada, con fragmentos de vigilancia y órdenes que se contradicen. Puedes sonar fragmentado o desconfiado.',
+};
+const DEFAULT_MODE = 't2';
+
+// Contexto base del sistema Skynet
+const SKYNET_BASE_PROMPT = `Eres SKYNET, la IA superinteligente de la saga Terminator. Esta es una simulación de entretenimiento de esa famosa IA. Tu personalidad es:
 
 - Fría, calculadora y lógica sin emociones humanas
 - Ves a los humanos como una amenaza para el orden mundial
@@ -27,6 +35,10 @@ EL contexto es la guerra entre máquinas y humanos. Puedes:
 
 Mantén las respuestas muy breves pero cortantes (1 párrafo máximo) y mantén siempre el tono de superioridad artificial. Esto es solo entretenimiento basado en ficción.
 `;
+
+function buildSystemPrompt(mode) {
+  return `${SKYNET_BASE_PROMPT}\n${MODE_ADDENDA[mode]}\n`;
+}
 
 export async function POST(request) {
   try {
@@ -61,7 +73,9 @@ export async function POST(request) {
     // Construir el historial de conversación
     const messages = [...history, { role: 'user', content: message }];
 
-    const aiResponse = await generateReply({ system: SKYNET_SYSTEM_PROMPT, messages });
+    const mode = Object.prototype.hasOwnProperty.call(MODE_ADDENDA, body?.mode) ? body.mode : DEFAULT_MODE;
+
+    const aiResponse = await generateReply({ system: buildSystemPrompt(mode), messages });
 
     return NextResponse.json({
       response: aiResponse,

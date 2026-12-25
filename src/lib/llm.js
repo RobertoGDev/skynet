@@ -24,7 +24,8 @@ async function replyWithClaude(system, messages) {
     model: ANTHROPIC_MODEL,
     // Margen para el razonamiento adaptativo (siempre activo en Opus 5.6) y la respuesta corta
     max_tokens: 4000,
-    system,
+    // Bloque de sistema cacheable: se reutiliza entre peticiones del mismo modo
+    system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
     messages: normalize(messages),
     output_config: { effort: 'low' },
   });
