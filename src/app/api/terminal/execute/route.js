@@ -73,6 +73,7 @@ export async function POST(req) {
     return new NextResponse(stream.readable, {
       headers: {
         'Content-Type': 'text/html; charset=utf-8',
+        'X-Accel-Buffering': 'no', // nginx no debe acumular la secuencia
       },
     });
   } catch (error) {

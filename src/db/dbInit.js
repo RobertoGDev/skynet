@@ -85,8 +85,8 @@ function verifyUser(username, password) {
   };
 }
 
-// Inicializar la base de datos
-initializeDatabase();
+// Inicializar la base de datos. En exclusiva: varios procesos pueden arrancar a la vez
+db.transaction(initializeDatabase).immediate();
 
 module.exports = {
   db,

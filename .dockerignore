@@ -1,0 +1,12 @@
+.git
+.next
+.env*
+node_modules
+data
+backups
+docs
+modelos
+tests
+*.db*
+*.log
+*.tsbuildinfo
