@@ -5,20 +5,20 @@ import { useLanguage } from '../context/LanguageContext';
 import { Btn, Panel } from '../ui/Kit';
 import s from './creditos.module.css';
 
-const BY3 = ['CC BY 3.0', 'https://creativecommons.org/licenses/by/3.0/'];
+const APACHE = ['Apache 2.0', 'https://www.apache.org/licenses/LICENSE-2.0'];
 const BY4 = ['CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/'];
-const NCND = ['CC BY-NC-ND 3.0', 'https://creativecommons.org/licenses/by-nc-nd/3.0/'];
+const OFL = ['SIL OFL 1.1', 'https://openfontlicense.org'];
 const ODBL = ['ODbL', 'https://www.openstreetmap.org/copyright'];
 
 // [apartado, obra, enlace, autoría, licencia, cambios]; los textos van en [es, en]
 const CREDITS = [
-    [['Voz de Skynet', 'Skynet’s voice'], 'The Sharvard Corpus', 'https://datashare.ed.ac.uk/handle/10283/574', 'V. Aubanel, M. L. García Lecumberri, M. Cooke', BY3, ['Voz sintetizada con Piper a partir de sus grabaciones, con el tono y la resonancia modificados.', 'Voice synthesised with Piper from their recordings, with altered pitch and resonance.']],
+    [['Voz de Skynet', 'Skynet’s voice'], 'Kokoro-82M, voz «Dora»', 'https://huggingface.co/hexgrad/Kokoro-82M', 'hexgrad', APACHE, ['Voz sintética propia de la web, con el tono y la resonancia modificados.', 'Synthetic voice generated for this site, with altered pitch and resonance.']],
     [['Poblaciones', 'Towns'], 'GeoNames', 'https://www.geonames.org', 'GeoNames', BY4, ['Selección de lugares cercanos a la ubicación elegida.', 'Selection of places near the chosen location.']],
     [['Mapa táctico', 'Tactical map'], 'OpenStreetMap', 'https://www.openstreetmap.org', ['Colaboradores de OpenStreetMap', 'OpenStreetMap contributors'], ODBL, ['Colores modificados.', 'Altered colours.']],
     [['Globo de Guerra Futura', 'Future War globe'], 'Natural Earth', 'https://www.naturalearthdata.com', 'Natural Earth', [['Dominio público', 'Public domain']]],
     [['Modelo del T-800', 'T-800 model'], 'T-800 Endoskeleton in Parts', 'https://www.cgtrader.com', 'eldrdpre (CGTrader)', null, ['Materiales metálicos y montaje adaptados.', 'Metal materials and assembly adapted.']],
     [['Tipografía de titulares', 'Heading typeface'], 'Terminator Real NFI', 'http://www.norfok.com', 'Thomas W. Otto, Norfok', [['Uso gratuito', 'Freeware']], ['Tildes, eñe y signos de apertura añadidos.', 'Accents, eñe and opening marks added.']],
-    [['Tipografía de textos', 'Text typeface'], 'Modern Vision', 'https://fontstruct.com/fontstructions/show/477683/modern_vision', 'V. Sarela', NCND],
+    [['Tipografía de textos', 'Text typeface'], 'Saira', 'https://github.com/Omnibus-Type/Saira', 'Omnibus-Type', OFL],
     [['Efectos de sonido', 'Sound effects'], 'Soundza', 'https://soundza.com', 'Soundza', [['Uso libre', 'Free to use'], 'https://soundza.com/license']]
 ];
 const TEXT = {

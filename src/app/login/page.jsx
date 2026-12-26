@@ -2,12 +2,13 @@
 
 import { useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { signIn } from 'next-auth/react';
+import { getProviders, signIn } from 'next-auth/react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { play, say, unlock } from '../audio/engine';
 import { useLanguage } from '../context/LanguageContext';
 import { Alert, Btn, Meter, Panel } from '../ui/Kit';
+import Logo from '../ui/Logo';
 import s from './login.module.css';
 
 const T800 = dynamic(() => import('../three/T800'), { ssr: false });
@@ -18,20 +19,50 @@ const STEPS = [
     ['SECURITY_PROTOCOLS', 65]
 ];
 
+const TEXT = {
+    es: { or: '¿Eres nuevo? Entra o regístrate con tu cuenta', google: 'Continuar con Google', privacy: 'Entras con un alias. No guardamos ni tu nombre ni tu correo.' },
+    en: { or: 'New here? Sign in or register with your account', google: 'Continue with Google', privacy: 'You get an alias. We store neither your name nor your email.' }
+};
+
+// Logotipo oficial, como pide Google para sus botones de acceso
+const GoogleMark = () => (
+    <svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true">
+        <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+        <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+        <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24s.92 7.54 2.56 10.78l7.97-6.19z" />
+        <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+    </svg>
+);
+
 export default function LoginPage() {
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
     const [error, setError] = useState('');
     const [busy, setBusy] = useState(false);
+    const [google, setGoogle] = useState(false);
     const [boot, setBoot] = useState(0);
     const woken = useRef(false);
     const router = useRouter();
     const { language, t } = useLanguage();
+    const x = TEXT[language] ?? TEXT.es;
 
     useEffect(() => {
         const id = setInterval(() => setBoot((v) => Math.min(100, v + 4)), 50);
         return () => clearInterval(id);
     }, []);
+
+    // El acceso con Google aparece solo si el servidor lo tiene configurado
+    useEffect(() => {
+        let alive = true;
+        getProviders().then((list) => {
+            if (!alive) return;
+            setGoogle(Boolean(list?.google));
+            if (new URLSearchParams(location.search).has('error')) setError(t('ACCESS_DENIED'));
+        });
+        return () => {
+            alive = false;
+        };
+    }, [t]);
 
     // Pulsar el primer campo da permiso de sonido: la máquina despierta
     const wake = () => {
@@ -83,6 +114,10 @@ export default function LoginPage() {
             </div>
             <div className={s.side}>
                 <div>
+                    <p className={s.maker} translate="no">
+                        <Logo className={s.mark} />
+                        Cyberdyne Systems
+                    </p>
                     <h1 className={`${s.logo} text-4xl md:text-7xl mb-2 text-red-600`} translate="no">
                         SKYNET
                     </h1>
@@ -113,6 +148,16 @@ export default function LoginPage() {
                                 {t(busy ? 'VERIFYING_ACCESS' : 'LOGIN')}
                             </Btn>
                         </form>
+                        {google ? (
+                            <div className={s.google}>
+                                <p>{x.or}</p>
+                                <button type="button" onClick={() => signIn('google', { callbackUrl: '/dashboard' })}>
+                                    <GoogleMark />
+                                    {x.google}
+                                </button>
+                                <p>{x.privacy}</p>
+                            </div>
+                        ) : null}
                     </Panel>
                 )}
                 <p className={s.foot}>

@@ -18,8 +18,12 @@ function place(target, card) {
     const middle = { x: (vw - w) / 2, y: (vh - h) / 2 };
     if (!target) return { hole: null, at: middle };
     const r = target.getBoundingClientRect();
+    if (!r.width || !r.height) return { hole: null, at: middle };
     const left = clamp(r.left - 6, 4, vw - 4), right = clamp(r.right + 6, 4, vw - 4);
     const top = clamp(r.top - 6, 4, vh - 4), bottom = clamp(r.bottom + 6, 4, vh - 4);
+    const hole = { left, top, width: right - left, height: bottom - top };
+    // En el móvil la ficha va arriba o abajo, en el lado contrario a lo que explica
+    if (vw < 700) return { hole, at: { x: 0, y: (top + bottom) / 2 > vh / 2 ? 0 : vh - h } };
     const x = clamp((left + right - w) / 2, GAP, vw - w - GAP);
     const y = clamp(top, GAP, vh - h - GAP);
     let at;
@@ -28,11 +32,12 @@ function place(target, card) {
     else if (vh - bottom >= h + GAP * 2) at = { x, y: bottom + GAP };
     else if (top >= h + GAP * 2) at = { x, y: top - h - GAP };
     else at = { x: middle.x, y: Math.max(GAP, vh - h - GAP) }; // la zona ocupa casi todo: abajo
-    return { hole: { left, top, width: right - left, height: bottom - top }, at };
+    return { hole, at };
 }
 
 // Recorrido guiado sobre la pantalla real del juego. `demos` añade prácticas a un paso.
-export default function Tutorial({ id, onClose, demos }) {
+// `onStep` avisa de la zona que toca, por si el juego tiene que sacarla a la vista.
+export default function Tutorial({ id, onClose, onStep, demos }) {
     const { language } = useLanguage();
     const x = UI[language] ?? UI.es;
     const steps = STEPS[id];
@@ -51,7 +56,12 @@ export default function Tutorial({ id, onClose, demos }) {
         next.current.focus();
     }, []);
 
+    const tell = useRef(onStep);
     useEffect(() => {
+        tell.current = onStep;
+    });
+    useEffect(() => {
+        tell.current?.(step.on);
         const target = step.on ? document.querySelector(`[data-tour="${step.on}"]`) : null;
         if (target) {
             const { top, height } = target.getBoundingClientRect();

@@ -5,7 +5,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 
 // Plató para el cromo: pantallas de luz frías y una roja, sin imágenes externas
-function studio(renderer) {
+export function studio(renderer) {
     const scene = new THREE.Scene();
     const card = (color, power, w, h, x, y, z) => {
         const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(power), side: THREE.DoubleSide }));

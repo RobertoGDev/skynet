@@ -17,3 +17,8 @@
 .foot input { width: 1.1rem; height: 1.1rem; accent-color: var(--skynet-red); }
 @media (pointer: coarse) { .foot label { min-height: 2.75rem; } }
 @media (prefers-reduced-motion: reduce) { .hole, .card { transition: none; } .text { animation: none; } }
+@media (max-width: 43.7rem) {
+  .card { width: 100vw; gap: 0.5rem; padding: 0.7rem 0.9rem max(0.8rem, env(safe-area-inset-bottom)); max-height: 60dvh; border-inline: 0; }
+  .text { gap: 0.3rem; } .text h2 { font-size: 0.9375rem; } .text p { font-size: 0.875rem; line-height: 1.45; }
+  .still { display: none; } .foot { gap: 0.4rem; }
+}

@@ -1,8 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Image from 'next/image';
 import { useLanguage } from '../context/LanguageContext';
+import SiloCam from './SiloCam';
 import s from './dash.module.css';
 
 const START = ((2 * 24 + 3) * 60 + 14) * 60 + 56;
@@ -32,8 +32,8 @@ export default function CountdownClock() {
                 ))}
             </dl>
             <div className={s.silos}>
-                <Image src="/images/silonuclear1.jpg" alt="" width={600} height={600} sizes="20rem" />
-                <Image src="/images/silonuclear2.jpg" alt="" width={600} height={600} sizes="20rem" />
+                <SiloCam id={1} />
+                <SiloCam id={2} />
             </div>
         </div>
     );

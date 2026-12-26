@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { duck, loop, play, say, startRaid, stopLoop, stopRaid } from '../audio/engine';
 import { useLanguage } from '../context/LanguageContext';
 import { Btn } from '../ui/Kit';
+import Logo from '../ui/Logo';
 import s from './terminal.module.css';
 
 const TEXT = {
@@ -116,14 +117,17 @@ export default function TerminalOutput({ onDone }) {
         const to = (px, py) => ({ transform: `translate(${px * shake.force}px,${py * shake.force}px)` });
         const run = matchMedia('(prefers-reduced-motion: reduce)').matches
             ? null
-            : node.animate([{ transform: 'none' }, to(-10, 6), to(9, -7), to(-6, -3), { transform: 'none' }], { duration: 520 });
+            : node.animate([{ transform: 'none' }, to(-3, 2), to(3, -2), to(-1, -1), { transform: 'none' }], { duration: 140 });
         return () => run?.cancel();
     }, [shake]);
 
     return (
         <main className={s.screen} data-alarm={alarm || undefined}>
             <div className={s.head}>
-                <h1>{x.title}</h1>
+                <h1>
+                    <Logo className={s.logo} />
+                    {x.title}
+                </h1>
                 {finished ? null : (
                     <Btn size="small" onClick={onDone}>
                         {x.skip}
@@ -143,6 +147,7 @@ export default function TerminalOutput({ onDone }) {
             )}
             {finished ? (
                 <div className={s.enter}>
+                    <Logo className={s.mark} />
                     <h2>{failed ? x.failed : x.ready}</h2>
                     <Btn tone="primary" size="big" onClick={onDone} autoFocus>
                         {x.enter}

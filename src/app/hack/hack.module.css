@@ -18,7 +18,7 @@
 .tutor > div:last-child { overflow-y: auto; }
 .lesson { display: grid; gap: 0.75rem; animation: learn 0.6s var(--out); }
 @keyframes learn { from { opacity: 0; transform: translateX(-1.25rem); } }
-.lesson h2 { font-size: 1rem; line-height: 1.4; text-transform: none; letter-spacing: 0.01em; }
+.lesson h2 { font-family: var(--text); font-weight: 600; font-size: 1.125rem; line-height: 1.4; text-transform: none; letter-spacing: 0.01em; }
 .try { padding: 0.6rem 0.75rem; border-left: 3px solid var(--ice); background: rgb(from var(--ice) r g b / 0.09); }
 .try[data-hot] { border-color: var(--skynet-red); background: rgb(from var(--skynet-red) r g b / 0.2); }
 .try code { font-family: var(--mono); color: #fff; overflow-wrap: anywhere; }
@@ -63,4 +63,13 @@
 @keyframes glow { 0% { opacity: 0; } 12%, 78% { opacity: 1; } 84% { background-color: #fff; opacity: 1; } 100% { background-color: rgb(255 255 255 / 0); } }
 
 @media (max-width: 80rem) { .session { grid-template: auto / 20rem minmax(0, 1fr); height: auto; } .console { height: 36rem; } .map { grid-column: 1 / -1; } .net { grid-template-columns: minmax(0, 30rem) 1fr; } }
-@media (max-width: 48rem) { .session { grid-template-columns: minmax(0, 1fr); } .console { order: 1; } .map { order: 2; } .console { height: 28rem; } .net { grid-template-columns: 1fr; } .sides { grid-template-columns: 1fr; } .log { font-size: 0.8125rem; } }
+@media (max-width: 48rem) { .session { grid-template-columns: minmax(0, 1fr); } .console { order: 1; } .map { order: 2; } .console { height: 28rem; } .net { grid-template-columns: 1fr; } .sides { grid-template-columns: 1fr; } .log { font-size: 0.875rem; } }
+/* Móvil: la misión y la consola caben en la primera pantalla; el mapa queda debajo */
+@media (max-width: 48rem), (max-height: 34rem) and (pointer: coarse) {
+  .session { display: flex; flex-direction: column; gap: 0.6rem; padding: 0.5rem; min-height: 0; }
+  .tutor { flex: none; order: 0; max-height: 38dvh; } .tutor > div:last-child { gap: 0.6rem; padding: 0.7rem; }
+  .lesson { gap: 0.4rem; } .lesson h2 { font-size: 0.9375rem; } .lesson p { font-size: 0.875rem; }
+  .aid { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0; flex: none; } .aid button { flex: none; }
+  .console { height: calc(62dvh - 5rem); min-height: 17rem; } .log { padding: 0.75rem; }
+  .line { padding: 0.5rem 0.75rem; }
+}

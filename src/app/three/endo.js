@@ -13,39 +13,64 @@ function load() {
     return pending;
 }
 
-async function fetchModel(url) {
+export async function fetchModel(url) {
     const response = await fetch(url);
     if (response.status === 204) return null;
     if (!response.ok) throw new Error(`Modelo: ${response.status}`);
     return new GLTFLoader().parseAsync(await response.arrayBuffer(), '');
 }
 
-// Cambia las piezas de serie por las del usuario que existan (modelos/piezas.glb)
-export async function dressEndo(parts) {
+// Recorre las mallas de una pieza: puede ser una sola o un grupo con varios acabados
+export const each = (part, run) => part.traverse((o) => o.isMesh && run(o));
+
+export const hasOwnParts = () => fetch('/api/model?piezas=1', { method: 'HEAD' }).then((r) => r.status === 200, () => false);
+
+// Cambia las piezas de serie por las del usuario que existan (modelos/piezas.glb) y añade
+// las que solo tiene su modelo: cables, pistones, rodillas…
+export async function dressEndo(parts, names) {
     const gltf = await fetchModel('/api/model?piezas=1');
-    gltf?.scene.children.slice().forEach((mesh) => {
-        if (!parts[mesh.name]) return;
-        parts[mesh.name] = mesh;
-    });
-    // El chip y la memoria siguen al cráneo del usuario
-    if (gltf) ['cpu', 'ram'].forEach((name) => parts[name] && parts[name].position.add(new THREE.Vector3(-0.01, -0.13, 0.06)));
+    if (!gltf) return parts;
+    gltf.scene.children.slice().forEach((part) => names.includes(part.name) && (parts[part.name] = part));
+    // Lo que no trae el modelo se reparte por sus huecos: chips en la sien, energía tras el peto
+    const fit = (name, position, scale) => {
+        if (!parts[name]) return;
+        parts[name].position.set(...position);
+        parts[name].scale.multiply(new THREE.Vector3(...scale));
+    };
+    fit('cpu', [0.475, 17.44, 0.28], [0.3, 1, 1.1]);
+    fit('ram', [0.475, 17.27, 0.28], [0.4, 0.9, 1.1]);
+    fit('cell', [0, 13.55, 0.55], [0.7, 0.8, 0.62]);
+    fit('pump', [0, 12.35, 0.5], [0.75, 0.8, 0.7]);
+    // Las armas del brazo derecho cuelgan del codo de este modelo
+    ['minigun', 'plasma'].forEach((name) => parts[name]?.position.add(new THREE.Vector3(0.45 * -Math.sign(parts[name].position.x || -1), -1.9, -0.45)));
     return parts;
 }
 
+const JAW = new THREE.Vector3(0, 16.52, 0.5); // bisagra de la mandíbula
 // Modelo propio en modelos/terminator.glb, de cualquier escala: se apoya en el suelo
 // con la altura del de serie. Un busto suelto se coloca a la altura de la cabeza.
 export async function loadCustom(bust) {
-    const gltf = await fetchModel('/api/model');
+    const gltf = await fetchModel(bust ? '/api/model?busto=1' : '/api/model');
     if (!gltf) return null;
     const model = gltf.scene;
     // El importador ya lo deja a escala, y la cabeza puede girar sobre el cuello
     if (model.userData.colocado) {
-        const head = new THREE.Group();
+        const group = (pivot, names) => {
+            const made = new THREE.Group();
+            made.position.copy(pivot);
+            names.map((name) => model.getObjectByName(name)).forEach((part) => part && made.add(part) && part.position.sub(pivot));
+            return made;
+        };
+        const jaw = group(JAW, ['jaw']);
         const neck = new THREE.Vector3(0, 15.75, -0.02);
-        head.position.copy(neck);
-        ['head', 'eyes'].map((name) => model.getObjectByName(name)).forEach((mesh) => mesh && head.add(mesh) && mesh.position.sub(neck));
+        const head = group(neck, ['head', 'eyeL', 'eyeR']);
+        head.add(jaw);
+        jaw.position.sub(neck);
         model.add(head);
-        return { custom: true, root: model, mixer: null, head, eyes: model.getObjectByName('eyes')?.material, credit: gltf.asset.copyright };
+        if (!bust) model.position.y = -0.91; // las plantas, en el suelo
+        let eyes = null;
+        head.traverse((o) => o.material?.name === 'optica' && (eyes = o.material));
+        return { custom: true, root: model, mixer: null, head, jaw, eyes };
     }
     model.updateWorldMatrix(true, true);
     const box = new THREE.Box3().setFromObject(model);

@@ -20,6 +20,7 @@ import styles from './war.module.css';
 
 // Three.js y el chat pesan: se cargan solo cuando hacen falta
 const Globe = dynamic(() => import('./Globe'), { ssr: false });
+const T800 = dynamic(() => import('../three/T800'), { ssr: false });
 const SkynetAIChat = dynamic(() => import('../components/SkynetAIChat'), { ssr: false });
 
 const NO_EFFECTS = [];
@@ -77,6 +78,7 @@ export default function WarPage() {
     const [error, setError] = useState(null);
     const [busy, setBusy] = useState(false);
     const [endingSeen, setEndingSeen] = useState(false);
+    const [sheet, setSheet] = useState('panel'); // hoja abierta en el móvil
     const [chatOpened, setChatOpened] = useState(false);
     const chat = useRef(null);
     const sending = useRef(false);
@@ -149,6 +151,11 @@ export default function WarPage() {
     if (!game) {
         return (
             <main className={styles.boot}>
+                {/* En pantallas pequeñas no se descarga el modelo */}
+                <div className={styles.bootFigure} aria-hidden="true">
+                    {window.innerWidth > 960 ? <T800 label="" /> : null}
+                </div>
+                <div className={styles.bootText}>
                 <h1>{x.title}</h1>
                 <p>{x.intro}</p>
                 <ul>
@@ -161,10 +168,15 @@ export default function WarPage() {
                 </Btn>
                 {errorText ? <p role="alert">{errorText}</p> : null}
                 <Link href="/dashboard">{x.back}</Link>
+                </div>
             </main>
         );
     }
 
+    const pick = (id) => {
+        setSelected(id);
+        setSheet('panel');
+    };
     const sector = game.sectors.find((s) => s.id === selected);
     const mine = game.sectors.filter((s) => s.owner === 'skynet').length;
     const describe = (s) => (s.owner === 'skynet' ? `${s.t800} T-800, ${s.hk} HK` : s.connor ? x.connorHere : s.force === null ? x.unknown : `${x.force} ${s.force}`);
@@ -174,19 +186,37 @@ export default function WarPage() {
 
     return (
         <div className={styles.shell}>
-        <Hud alert={Math.min(5, 1 + Math.ceil(game.turn / 5))} />
-        <main className={styles.war}>
+        <Hud playing alert={Math.min(5, 1 + Math.ceil(game.turn / 5))} />
+        <main className={styles.war} data-sheet={sheet}>
             <div data-tour="map" className={styles.field} aria-hidden="true" />
             <Globe
                 sectors={game.sectors}
                 names={x.names}
                 selected={selected}
-                onSelect={setSelected}
+                onSelect={pick}
                 effects={effects}
                 timeline={timeline}
                 fallback={x.noGlobe}
                 describe={describe}
             />
+
+            {/* Móvil: marcador fijo y hoja inferior con pestañas */}
+            <div className={styles.dock}>
+                <p>
+                    {[[x.turn, `${game.turn}/${game.maxTurns}`], [x.energy, game.energy], [x.orders, `${game.orders}/3`], [x.sectors, `${mine}/${game.sectors.length}`]].map(([name, value]) => (
+                        <span key={name}>
+                            {name} <b>{value}</b>
+                        </span>
+                    ))}
+                </p>
+                <div>
+                    {[['panel', x.names[sector.id]], ['status', x.tabStatus], ['log', x.tabLog]].map(([id, name]) => (
+                        <button key={id} type="button" aria-pressed={sheet === id} onClick={() => setSheet(sheet === id ? 'none' : id)}>
+                            {name}
+                        </button>
+                    ))}
+                </div>
+            </div>
 
             <header className={styles.top}>
                 <h1>{x.title}</h1>
@@ -288,7 +318,7 @@ export default function WarPage() {
 
             {game.outcome && !endingSeen ? <Ending game={game} record={record} x={x} busy={busy} onRestart={restart} onClose={() => setEndingSeen(true)} /> : null}
 
-            {tour.open ? <Tutorial id="war" onClose={tour.close} /> : null}
+            {tour.open ? <Tutorial id="war" onClose={tour.close} onStep={(on) => setSheet(['panel', 'status', 'log'].includes(on) ? on : 'none')} /> : null}
 
             <dialog ref={chat} className={styles.chat} aria-label={x.talk}>
                 <Btn size="small" wide onClick={() => chat.current.close()}>

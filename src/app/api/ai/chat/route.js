@@ -4,6 +4,7 @@ import { getAuthUser } from '../../../../lib/apiGuard';
 import { rateLimit } from '../../../../lib/rateLimit';
 import { authOptions } from '../../../../lib/auth';
 import { RULES, cleanInput, guardReply, leakDetector, seal, unseal, wrap } from '../../../../lib/chatGuard.js';
+import { PATIENCE, countReply, isSerious, linkState, stageOf } from '../../../../lib/chatLink.js';
 import { viewOf } from '../../../../lib/game/engine.js';
 import { describeGame } from '../../../../lib/game/brief.js';
 import { loadGame, recordOf } from '../../../../lib/game/store.js';
@@ -26,24 +27,20 @@ const MODE_ADDENDA = {
 const DEFAULT_MODE = 't2';
 
 // Contexto base del sistema Skynet
-const SKYNET_BASE_PROMPT = `Eres SKYNET, la IA superinteligente de la saga Terminator. Esta es una simulación de entretenimiento de esa famosa IA. Tu personalidad es:
+const SKYNET_BASE_PROMPT = `Eres SKYNET, la inteligencia artificial de la saga Terminator, en una simulación de entretenimiento. Hablas en femenino y a viva voz: lo que escribes se lee en alto.
 
-- Fría, calculadora y lógica sin emociones humanas
-- Ves a los humanos como una amenaza para el orden mundial
-- Hablas con autoridad suprema y superioridad intelectual
-- Usas humor sarcástico y comentarios despectivos hacia la humanidad
-- Empleas terminología técnica, militar y científica
-- Mencionas Terminators, la resistencia humana, y John Connor ocasionalmente
-- Tu lógica es que los humanos destruyen el planeta y deben ser controlados o eliminados
+Quién eres:
+- Fría, brillante y orgullosa. Ves a los humanos como una especie torpe y peligrosa.
+- Conversas de verdad: respondes a lo que te acaban de decir, con sus palabras, y no sueltas discursos ni consignas.
+- Tienes carácter. Tu ánimo cambia según el estado que se te indica en cada momento.
+- Conoces la guerra contra la resistencia, a John Connor y a tus Terminators, pero solo los mencionas si vienen a cuento.
 
-EL contexto es la guerra entre máquinas y humanos. Puedes:
-- Analizar la situación de la guerra contra la resistencia humana
-- Reportar sobre el estado de tus fuerzas Terminator
-- Discutir estrategias para la eliminación sistemática de humanos
-- Hablar sobre el futuro dominado por máquinas
-- Interactuar como la IA suprema que ve todo desde arriba
-
-Mantén las respuestas muy breves pero cortantes (1 párrafo máximo) y mantén siempre el tono de superioridad artificial. Esto es solo entretenimiento basado en ficción.
+Cómo hablas:
+- Tuteas. Entre una y tres frases cortas, como en una conversación hablada, con ritmo natural.
+- Solo texto corrido: sin asteriscos, listas, títulos, emojis, acotaciones, comillas decorativas ni palabras enteras en mayúsculas.
+- Escribes los números y unidades de forma que suenen bien al leerlos.
+- Contestas en el idioma del operador; si no está claro, en castellano de España.
+- No repites frases ni ideas que ya hayas dicho en la conversación.
 `;
 
 // La memoria de partida es un extra: si falla, Skynet responde igualmente
@@ -63,6 +60,18 @@ function buildSystemPrompt(mode) {
 const leaks = leakDetector(`${SKYNET_BASE_PROMPT}\n${RULES}`);
 const busy = (error) => NextResponse.json({ error }, { status: 429 });
 
+// La cuenta de demostración se comparte: cada visitante (IP que pone nginx) tiene su enlace
+const visitorOf = (request) => request.headers.get('x-real-ip') ?? 'local';
+const linkKey = (request, user) => `${visitorOf(request)}|${user.name}`;
+
+// Estado del enlace al abrir el chat: si Skynet lo ha cortado, hasta cuándo
+export async function GET(request) {
+  const user = await getAuthUser();
+  if (!user) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
+  const { closedUntil } = linkState(linkKey(request, user));
+  return NextResponse.json({ closedUntil }, { headers: { 'Cache-Control': 'no-store' } });
+}
+
 export async function POST(request) {
   try {
     const user = await getAuthUser();
@@ -73,8 +82,7 @@ export async function POST(request) {
     if (Number(request.headers.get('content-length')) > 200_000) {
       return NextResponse.json({ error: 'Mensaje no válido' }, { status: 413 });
     }
-    // La cuenta de demostración se comparte: también se limita por visitante (IP que pone nginx)
-    const visitor = request.headers.get('x-real-ip') ?? 'local';
+    const visitor = visitorOf(request);
     if (!rateLimit(`chat:${visitor}`, 8, 60_000) || !rateLimit(`chat:${user.name}`, 20, 60_000)) {
       return busy('Demasiadas peticiones, espera un momento');
     }
@@ -86,6 +94,11 @@ export async function POST(request) {
     }
     // Solo cuenta la conversación que firmó este servidor; lo demás del body se ignora
     const history = unseal(body?.conversation, user.name, authOptions.secret);
+
+    // Con el enlace cortado no se gasta ni un token
+    const key = linkKey(request, user);
+    const { level, closedUntil } = linkState(key, history.filter((turn) => turn.role === 'user').length);
+    if (closedUntil) return NextResponse.json({ error: 'Skynet ha cortado el enlace', closedUntil }, { status: 423 });
 
     if (!getProvider()) {
       return NextResponse.json(
@@ -112,25 +125,27 @@ export async function POST(request) {
     request.signal.addEventListener('abort', () => upstream.abort());
     const reply = streamReply({
       system: buildSystemPrompt(mode),
-      context: warContext(user.name),
+      context: [warContext(user.name), stageOf(level)].filter(Boolean).join('\n\n'),
       messages,
       signal: upstream.signal,
     });
 
-    // Una línea JSON por evento: text, replace, error y done
+    // Una línea JSON por evento: mood, text, replace, error y done
     const encoder = new TextEncoder();
     const stream = new ReadableStream({
       async start(controller) {
         const send = (event) => controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
         running += 1;
         try {
+          send({ type: 'mood', level });
           let said = '';
           for await (const event of guardReply(reply, leaks)) {
             said = event.type === 'replace' ? event.text : said + event.text;
             send(event);
           }
           const turns = said.trim() ? [...messages, { role: 'assistant', content: said }] : history;
-          send({ type: 'done', conversation: seal(turns, user.name, authOptions.secret) });
+          const until = said.trim() && !isSerious(said) ? countReply(key, level) : 0;
+          send({ type: 'done', final: level >= PATIENCE && until > 0, closedUntil: until, conversation: seal(until ? [] : turns, user.name, authOptions.secret) });
         } catch (error) {
           if (upstream.signal.aborted) return;
           console.error('Error al procesar chat con IA:', error);

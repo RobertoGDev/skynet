@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
+import { hasOwnParts } from '../three/endo';
 import { DAMAGE, MODELS, STAGES, grade, shuffle, stepsOf } from '../../lib/assembly/data.js';
 import { play, say } from '../audio/engine';
 import { useLanguage } from '../context/LanguageContext';
@@ -14,20 +15,21 @@ import { useGuard } from '../ui/useGuard';
 import s from './assembly.module.css';
 
 const Bed = dynamic(() => import('./Bed'), { ssr: false });
-const CATALOG = MODELS.map((model) => ({ model, steps: stepsOf(model) }));
+const catalog = (full) => MODELS.map((model) => ({ model, steps: stepsOf(model, full) }));
+const CATALOG = { stock: catalog(false), full: catalog(true) };
 
 const TEXT = {
     es: {
         title: 'Cadena de montaje', intro: 'Elige una unidad. Lee qué necesita cada hueco, coge el componente adecuado y cierra los anclajes cuando el cursor pase por la zona iluminada.',
         choose: 'Montar', plan: 'Plano', tray: 'Bandeja', integrity: 'Integridad', step: (a, b) => `Pieza ${a} de ${b}`,
-        drag: 'Arrastra la pieza hasta el hueco iluminado', place: 'Colocar', lock: 'Cerrar anclaje', locks: (a, b) => `Anclaje ${a} de ${b}`, lockHint: 'Pulsa cuando el cursor esté en la zona clara',
+        drag: 'Arrastra la pieza hasta el hueco iluminado. Fuera de ella giras la cámara; la rueda o dos dedos acercan.', place: 'Colocar', lock: 'Cerrar anclaje', locks: (a, b) => `Anclaje ${a} de ${b}`, lockHint: 'Pulsa cuando el cursor esté en la zona clara',
         missed: 'Anclaje fuera de sitio.', wrong: 'Componente incompatible.', bed: 'Cama de montaje con la unidad tumbada', other: 'Cambiar de unidad',
         won: (n) => `${n} operativo`, wonText: (g, i) => `Montaje completado con integridad del ${i}%. Calificación ${g}.`, lost: 'Unidad desechada', lostText: 'Demasiados errores: el chasis ya no sirve. Skynet lo manda a fundición.', again: 'Montar otra', retry: 'Repetir'
     },
     en: {
         title: 'Assembly line', intro: 'Choose a unit. Read what each socket needs, pick the right component and close the clamps when the cursor crosses the lit zone.',
         choose: 'Build', plan: 'Blueprint', tray: 'Tray', integrity: 'Integrity', step: (a, b) => `Part ${a} of ${b}`,
-        drag: 'Drag the part to the glowing socket', place: 'Place', lock: 'Close clamp', locks: (a, b) => `Clamp ${a} of ${b}`, lockHint: 'Press when the cursor is in the bright zone',
+        drag: 'Drag the part to the glowing socket. Drag elsewhere to turn the camera; wheel or two fingers to zoom.', place: 'Place', lock: 'Close clamp', locks: (a, b) => `Clamp ${a} of ${b}`, lockHint: 'Press when the cursor is in the bright zone',
         missed: 'Clamp out of place.', wrong: 'Incompatible component.', bed: 'Assembly bed with the unit lying down', other: 'Change unit',
         won: (n) => `${n} online`, wonText: (g, i) => `Assembly finished at ${i}% integrity. Grade ${g}.`, lost: 'Unit scrapped', lostText: 'Too many mistakes: the chassis is useless. Skynet sends it to the smelter.', again: 'Build another', retry: 'Try again'
     }
@@ -105,6 +107,7 @@ function Workshop({ first, entry, x, language, onLeave, onAgain }) {
     const [order, setOrder] = useState(() => shuffle(3));
     const [showEnd, setShowEnd] = useState(false);
     const bed = useRef(null);
+    const field = useRef(null);
     const finished = index >= steps.length;
     const step = steps[Math.min(index, steps.length - 1)];
     const broken = integrity <= 0;
@@ -168,10 +171,10 @@ function Workshop({ first, entry, x, language, onLeave, onAgain }) {
     };
 
     return (
-        <main className={s.workshop}>
-            <div data-tour="bed" className={s.field} aria-hidden="true" />
+        <main className={s.workshop} data-busy={held !== null || locks !== null || undefined}>
+            <div ref={field} data-tour="bed" className={s.field} aria-hidden="true" />
             <div className={s.bed}>
-                <Bed ref={bed} model={model} steps={steps} index={index} held={held} onPlace={placed} finished={finished} label={x.bed} />
+                <Bed ref={bed} field={field} model={model} steps={steps} index={index} held={held} onPlace={placed} finished={finished} label={x.bed} />
             </div>
             <Panel title={`${x.plan} ${model.name}`} data-tour="plan" className={s.plan}>
                 <Meter label={x.integrity} value={integrity} hot={integrity < 45} />
@@ -250,12 +253,20 @@ export default function AssemblyPage() {
     const allowed = useGuard();
     const { language } = useLanguage();
     const [game, setGame] = useState(null); // { entry, run }
+    const [full, setFull] = useState(false); // con el modelo importado hay más piezas que montar
     const x = TEXT[language] ?? TEXT.es;
+    useEffect(() => {
+        let alive = true;
+        hasOwnParts().then((yes) => alive && setFull(yes));
+        return () => {
+            alive = false;
+        };
+    }, []);
     if (!allowed) return null;
 
     return (
         <div className={s.shell}>
-            <Hud alert={2} />
+            <Hud alert={2} playing={game !== null} />
             {game ? (
                 <Workshop key={game.run} first={game.run === 0} entry={game.entry} x={x} language={language} onLeave={() => setGame(null)} onAgain={() => setGame({ ...game, run: game.run + 1 })} />
             ) : (
@@ -265,7 +276,7 @@ export default function AssemblyPage() {
                         <p>{x.intro}</p>
                     </div>
                     <ul>
-                        {CATALOG.map((entry) => (
+                        {CATALOG[full ? 'full' : 'stock'].map((entry) => (
                             <li key={entry.model.id}>
                                 <h2>{entry.model.name}</h2>
                                 <p>{entry.model.about[language]}</p>

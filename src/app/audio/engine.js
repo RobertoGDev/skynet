@@ -1,6 +1,6 @@
 // Motor de sonido único: efectos, voces grabadas y ambiente, con volumen por canal.
 // Los navegadores solo dejan sonar tras un gesto: unlock() se llama en el primero.
-let ctx, master, fx, scene, voice, bed;
+let ctx, master, fx, scene, voice, bed, meter;
 let enabled = true;
 let wantAmbience = false;
 let ambience = null;
@@ -26,6 +26,10 @@ function boot() {
     fx = bus(0.7, master);
     scene = bus(1, fx); // alarmas y bombas: bajan cuando habla Skynet
     voice = bus(1, master);
+    meter = ctx.createAnalyser(); // lo leen las líneas de modulación del chat
+    meter.fftSize = 256;
+    meter.smoothingTimeConstant = 0.55;
+    voice.connect(meter);
     bed = bus(0, master);
     return true;
 }
@@ -88,6 +92,45 @@ export async function say(name) {
     } catch {
         // Sin la grabación, la escena sigue
     }
+}
+
+// Volumen de la voz por bandas (0-255). Devuelve false si no hay audio
+export function readVoice(bands) {
+    if (!meter) return false;
+    meter.getByteFrequencyData(bands);
+    return true;
+}
+// Reproduce una locución generada. Avisa al terminar o al cortarla con hushVoice()
+export async function speak(url) {
+    if (!ready()) return false;
+    const mine = ++line;
+    speaking?.stop();
+    const { source } = await start(url, { to: voice, volume: 1.1 });
+    cache.delete(url); // cada respuesta es única: no se guarda
+    if (mine !== line) {
+        source.stop();
+        return false;
+    }
+    speaking = source;
+    duck(true);
+    return new Promise((done) => {
+        source.onended = () => {
+            const whole = speaking === source;
+            if (whole) {
+                speaking = null;
+                duck(false);
+            }
+            done(whole);
+        };
+    });
+}
+export function hushVoice() {
+    line++;
+    const source = speaking;
+    speaking = null;
+    source?.stop();
+    duck(false);
+    if (ctx) hush(false);
 }
 
 const hush = (on) => scene.gain.setTargetAtTime(on ? 0.4 : 1, ctx.currentTime, on ? 0.12 : 0.5);

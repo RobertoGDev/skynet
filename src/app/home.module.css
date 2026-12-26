@@ -1,0 +1,10 @@
+.page { min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 1rem; padding: 1.5rem; text-align: center; color: var(--skynet-red); background: radial-gradient(60rem 30rem at 50% 45%, rgb(from var(--skynet-red) r g b / 0.16), transparent 70%), #000; }
+.logo { width: clamp(5rem, 16vw, 9rem); animation: wake 1.4s var(--out); }
+@keyframes wake { from { opacity: 0; transform: scale(1.35) rotate(-60deg); } }
+.maker { font: 400 clamp(0.875rem, 2.4vw, 1.375rem) var(--display); letter-spacing: 0.12em; text-transform: uppercase; }
+.title { font-size: clamp(1.5rem, 5.6vw, 4.25rem); line-height: 1.15; }
+.bar { width: min(30rem, 80vw); height: 0.6rem; margin-top: 1rem; background: repeating-linear-gradient(90deg, rgb(from var(--skynet-red) r g b / 0.2) 0 3px, transparent 3px 6px); }
+.bar i { display: block; height: 100%; background: repeating-linear-gradient(90deg, var(--skynet-red) 0 3px, transparent 3px 6px); animation: fill 1.9s steps(28) both; }
+@keyframes fill { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+.status { font: 400 clamp(0.8125rem, 2vw, 1.125rem) var(--display); }
+.next { color: var(--dim); font-size: 0.9375rem; letter-spacing: 0.04em; }

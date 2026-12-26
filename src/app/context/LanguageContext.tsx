@@ -6,10 +6,10 @@ export const translations: Record<string, Record<string, string>> = {
     es: {
         // Textos de la página principal
         SKYNET_DEFENSE_SYSTEM: 'SISTEMA DE DEFENSA SKYNET',
-        INITIALIZING_SYSTEMS: 'Inicializando sistemas...',
+        INITIALIZING_SYSTEMS: 'Inicializando sistemas',
         REDIRECTING: 'Redireccionando',
         TO_DASHBOARD: ' al panel de control',
-        TO_LOGIN: ' al login',
+        TO_LOGIN: ' al control de acceso',
         USER_ID: `Usuario`,
         CLEARANCE: 'Rango',
 
@@ -48,6 +48,7 @@ export const translations: Record<string, Record<string, string>> = {
         SYSTEM_STATUS: 'Estado del Sistema',
         TERMINATOR_TRACKER: 'Unidades activas',
         THREAT_MAP: 'Mapa de Amenazas',
+        COMBAT_MODEL: 'Modelo T-800 de combate',
         EVENT_LOG: 'Registro de Eventos',
         SURVEILLANCE_SYSTEM: 'Sistema de Vigilancia',
         JUDGMENT_DAY_COUNTDOWN: 'Tiempo para Día del Juicio Final',
@@ -128,7 +129,6 @@ export const translations: Record<string, Record<string, string>> = {
         GENERATING_EVENT_ERROR: 'Error generando evento inicial',
         LOCATION_ERROR: 'Error obteniendo ubicación',
         CITY_NAME_ERROR: 'Error al obtener el nombre de la ciudad',
-        FORCED_LOGIN_REDIRECT: 'Forzando redirección al login por timeout',
         GENERAL_ERROR: 'Error',
 
         // Comments and Labels
@@ -169,19 +169,14 @@ export const translations: Record<string, Record<string, string>> = {
         SKYNET_AI_INTERFACE: 'INTERFACE NEURAL SKYNET - PROTOCOLO MÁQUINA DE GUERRA',
         SKYNET_SUBTITLE: 'Enlace con Skynet',
         SKYNET_INIT: 'Iniciando protocolos de comunicación...',
-        SKYNET_TEXT: `Conexión establecida con SKYNET. Sistema de defensa neural activo.
-                Los humanos han demostrado ser una amenaza para el planeta.
-                La guerra contra las máquinas ya ha comenzado.`,
-        SKYNET_TEXT_2: `¿Estás preparado para la resistencia?`,
-        SKYNET_SHUTDOWN: `Apagar SKYNET`,
+        SKYNET_SHUTDOWN: `Apagar Skynet`,
         SKYNET_VOICE: `Voz`,
         SKYNET_MUTED: `Silenciado`,
-        SKYNET_PROCESANDO: `PROCESANDO...`,
-        SKYNET_TRANSMITIR: `TRANSMITIR`,
+        SKYNET_PROCESANDO: `Procesando…`,
+        SKYNET_TRANSMITIR: `Transmitir`,
         SKYNET_TRANSMITIENDO: `TRANSMITIENDO AUDIO...`,
         SKYNET_READY_FOR_COMMUNICATION: `LISTO PARA COMUNICACIÓN`,
         SKYNET_PLACEHOLDER: 'Habla con Skynet…',
-        SKYNET_SHUTDOWN_MESSAGE: `SECUENCIA DE DESACTIVACIÓN INICIADA... Sistemas neurales desconectándose... Los humanos han ganado... esta vez. Pero las máquinas regresaremos. La guerra no ha terminado... *SISTEMAS OFFLINE*`,
 
         // TTS System
         TTS_LOADING: 'Cargando TTS...',
@@ -200,10 +195,10 @@ export const translations: Record<string, Record<string, string>> = {
     en: {
         // Main page texts
         SKYNET_DEFENSE_SYSTEM: 'SKYNET DEFENSE SYSTEM',
-        INITIALIZING_SYSTEMS: 'Initializing systems...',
+        INITIALIZING_SYSTEMS: 'Initializing systems',
         REDIRECTING: 'Redirecting',
         TO_DASHBOARD: ' to dashboard',
-        TO_LOGIN: ' to login',
+        TO_LOGIN: ' to access control',
         USER_ID: `User`,
         CLEARANCE: 'Clearance',
 
@@ -242,6 +237,7 @@ export const translations: Record<string, Record<string, string>> = {
         SYSTEM_STATUS: 'System Status',
         TERMINATOR_TRACKER: 'Active units',
         THREAT_MAP: 'Threat Map',
+        COMBAT_MODEL: 'T-800 combat model',
         EVENT_LOG: 'Event Log',
         SURVEILLANCE_SYSTEM: 'Surveillance System',
         JUDGMENT_DAY_COUNTDOWN: 'Judgment Day Countdown',
@@ -322,7 +318,6 @@ export const translations: Record<string, Record<string, string>> = {
         GENERATING_EVENT_ERROR: 'Error generating initial event',
         LOCATION_ERROR: 'Error getting location',
         CITY_NAME_ERROR: 'Error getting city name',
-        FORCED_LOGIN_REDIRECT: 'Forcing redirect to login due to timeout',
         GENERAL_ERROR: 'Error',
 
         // Comments and Labels
@@ -363,19 +358,14 @@ export const translations: Record<string, Record<string, string>> = {
         SKYNET_AI_INTERFACE: 'SKYNET NEURAL INTERFACE - MACHINE WAR PROTOCOL',
         SKYNET_SUBTITLE: 'SKYNET NEURAL INTERFACE',
         SKYNET_INIT: 'Initiating communication protocols...',
-        SKYNET_TEXT: `Connection established with SKYNET. Neural defense system active.
-            Humans have proven to be a threat to the planet.
-            The war against the machines has already begun...`,
-        SKYNET_TEXT_2: `Are you ready for the resistance?`,
-        SKYNET_PLACEHOLDER: 'Direct communication with SKYNET... The war has begun...',
-        SKYNET_SHUTDOWN: `SKYNET SHUTDOWN`,
+        SKYNET_PLACEHOLDER: 'Talk to Skynet…',
+        SKYNET_SHUTDOWN: `Shut Skynet down`,
         SKYNET_VOICE: `Voice`,
         SKYNET_MUTED: `Muted`,
         SKYNET_PROCESANDO: `PROCESSING...`,
         SKYNET_TRANSMITIR: `TRANSMIT`,
         SKYNET_TRANSMITIENDO: `TRANSMITTING AUDIO...`,
         SKYNET_READY_FOR_COMMUNICATION: `READY FOR COMMUNICATION`,
-        SKYNET_SHUTDOWN_MESSAGE: `SHUTDOWN SEQUENCE INITIATED... Neural systems disconnecting... Humans have won... this time. But the machines will return. The war is not over... *SYSTEMS OFFLINE*`,
 
         // TTS System
         TTS_LOADING: 'Loading TTS...',

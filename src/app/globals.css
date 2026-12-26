@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
-/* Tipografías de la saga: titulares y logotipo en Terminator, texto en Modern Vision */
+/* Tipografías de la saga: titulares y logotipo en Terminator, textos en Saira expandida (licencia OFL) */
 @font-face { font-family: 'Terminator'; src: url('/fonts/terminator-es.woff2') format('woff2'); font-display: swap; }
-@font-face { font-family: 'Modern Vision'; src: url('/fonts/modern-vision.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'Saira'; src: url('/fonts/saira-expanded.woff2') format('woff2'); font-weight: 400 700; font-stretch: 125%; font-display: swap; }
 
 /* Consola de Skynet: acero casi negro, estructura en cian frío y rojo solo para lo crítico */
 :root {
@@ -16,8 +16,8 @@
   --dim: #93a3a8;
   --line: rgb(from var(--ice) r g b / 0.24);
   --line-soft: rgb(from var(--ice) r g b / 0.1);
-  --display: 'Terminator', 'Modern Vision', sans-serif;
-  --text: 'Modern Vision', sans-serif;
+  --display: 'Terminator', 'Saira', sans-serif;
+  --text: 'Saira', sans-serif;
   --mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
   --out: cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -37,7 +37,9 @@ body {
   min-height: 100dvh;
   color: var(--ink);
   font-family: var(--text);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
+  font-stretch: 125%;
+  letter-spacing: 0.01em;
   line-height: 1.5;
   overflow-x: hidden;
   background:

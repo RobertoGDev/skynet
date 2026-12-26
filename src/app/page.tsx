@@ -1,51 +1,42 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import { useLanguage } from './context/LanguageContext';
+import Logo from './ui/Logo';
+import s from './home.module.css';
+
+const MIN = 2000; // lo que dura la barra
+const MAX = 5000; // si la sesión no responde, al acceso
 
 export default function Home() {
     const { status } = useSession();
     const router = useRouter();
-    const [isLoading, setIsLoading] = useState(true);
     const { t } = useLanguage();
 
     useEffect(() => {
-        // Añadimos un temporizador para asegurarnos que el estado de la sesión se ha cargado
-        const redirectionTimer = setTimeout(() => {
-            if (status === 'authenticated') {
-                router.push('/dashboard');
-            } else {
-                // Si no está autenticado o está cargando por más tiempo del esperado, redirigir al login
-                router.push('/login');
-            }
-        }, 2000); // Esperamos 2 segundos para dar tiempo a que se cargue el estado de la sesión
-
-        return () => clearTimeout(redirectionTimer);
+        const id = setTimeout(() => router.push(status === 'authenticated' ? '/dashboard' : '/login'), status === 'loading' ? MAX : MIN);
+        return () => clearTimeout(id);
     }, [status, router]);
 
-    // Añadimos un efecto adicional para forzar la redirección después de un tiempo máximo
-    useEffect(() => {
-        const forceRedirectTimer = setTimeout(() => {
-            console.log(t('FORCED_LOGIN_REDIRECT'));
-            router.push('/login');
-        }, 5000);
-
-        return () => clearTimeout(forceRedirectTimer);
-    }, [router]);
-
-    // Página de carga mientras se determina el estado de autenticación
     return (
-        <div className="min-h-screen bg-black flex flex-col items-center justify-center" style={{ fontFamily: "'modern-vision', 'Courier New', monospace" }}>
-            <div className="text-center">
-                <h1 className="text-5xl mb-4 text-red-500 font-bold">{t('SKYNET_DEFENSE_SYSTEM')}</h1>
-                <div className="animate-pulse mb-10 text-red-600 text-3xl">{t('INITIALIZING_SYSTEMS')}</div>
-                <div className="text-yellow-500 text-sm">
-                    {t('REDIRECTING')}
-                    {status === 'loading' ? '...' : status === 'authenticated' ? t('TO_DASHBOARD') : t('TO_LOGIN')}
-                </div>
+        <main className={s.page}>
+            <Logo className={s.logo} />
+            <p className={s.maker} translate="no">
+                Cyberdyne Systems
+            </p>
+            <h1 className={s.title}>{t('SKYNET_DEFENSE_SYSTEM')}</h1>
+            <div className={s.bar} aria-hidden="true">
+                <i />
             </div>
-        </div>
+            <p className={s.status} role="status">
+                {t('INITIALIZING_SYSTEMS')}
+            </p>
+            <p className={s.next}>
+                {t('REDIRECTING')}
+                {status === 'loading' ? '…' : t(status === 'authenticated' ? 'TO_DASHBOARD' : 'TO_LOGIN')}
+            </p>
+        </main>
     );
 }

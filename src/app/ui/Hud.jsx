@@ -8,17 +8,18 @@ import { useAudio } from '../context/AudioContext';
 import { useLanguage } from '../context/LanguageContext';
 import { TIMELINES, setTimeline, useTimeline } from '../context/useTimeline';
 import { Btn, Select } from './Kit';
+import Logo from './Logo';
 import s from './hud.module.css';
 
 const TEXT = {
     es: {
         nav: { '/dashboard': 'Control', '/war': 'Guerra Futura', '/assembly': 'Montaje', '/hack': 'Intrusión', '/rescue': 'Kyle Reese' },
-        menu: 'Secciones', operator: 'Operador', rank: 'Rango', alert: 'Alerta', clock: 'Hora del sistema',
+        menu: 'Secciones', more: 'Menú', operator: 'Operador', rank: 'Rango', alert: 'Alerta', clock: 'Hora del sistema',
         on: 'Sonido activo', off: 'Sin sonido', exit: 'Salir', timeline: 'Línea temporal', language: 'Idioma'
     },
     en: {
         nav: { '/dashboard': 'Control', '/war': 'Future War', '/assembly': 'Assembly', '/hack': 'Intrusion', '/rescue': 'Kyle Reese' },
-        menu: 'Sections', operator: 'Operator', rank: 'Rank', alert: 'Alert', clock: 'System time',
+        menu: 'Sections', more: 'Menu', operator: 'Operator', rank: 'Rank', alert: 'Alert', clock: 'System time',
         on: 'Sound on', off: 'Sound off', exit: 'Log out', timeline: 'Timeline', language: 'Language'
     }
 };
@@ -71,7 +72,9 @@ function Clock({ language }) {
     return <time dateTime={now.toISOString()}>{now.toLocaleTimeString(language)}</time>;
 }
 
-export default function Hud({ alert = 3, children }) {
+// `playing`: en móvil la cabecera se queda en una línea para dejar sitio al juego
+export default function Hud({ alert = 3, playing = false, children }) {
+    const [open, setOpen] = useState(false);
     const { data: session } = useSession();
     const { language, setLanguage } = useLanguage();
     const { isPlaying, toggleAudio } = useAudio();
@@ -85,12 +88,16 @@ export default function Hud({ alert = 3, children }) {
     };
 
     return (
-        <header className={s.hud}>
+        <header className={s.hud} data-playing={playing || undefined} data-open={open || undefined}>
             <div className={s.top}>
                 <Link href="/dashboard" className={s.brand}>
-                    <span className="text-xl font-bold text-red-400 font-heading tracking-wider" translate="no">CYBERDYNE SYSTEMS</span>
+                    <Logo className={s.logo} />
+                    <span className={`${s.maker} text-xl font-bold text-red-400 font-heading tracking-wider`} translate="no">CYBERDYNE SYSTEMS</span>
                     <span className={`${s.word} text-3xl font-bold text-red-500 font-heading tracking-wider`} translate="no">SKYNET</span>
                 </Link>
+                <Btn size="small" className={s.more} aria-expanded={open} onClick={() => setOpen(!open)}>
+                    {x.more}
+                </Btn>
                 <div className={s.wave} aria-hidden="true">
                     <Wave />
                 </div>

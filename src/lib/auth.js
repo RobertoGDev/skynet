@@ -1,6 +1,8 @@
 import crypto from 'crypto';
 import CredentialsProvider from 'next-auth/providers/credentials';
+import GoogleProvider from 'next-auth/providers/google';
 import { verifyUser } from '../db/dbInit';
+import { aliasFor } from './alias';
 import { rateLimit } from './rateLimit';
 
 // En producción el secreto es obligatorio. En desarrollo se genera uno temporal
@@ -17,8 +19,25 @@ function resolveSecret() {
   return globalThis.__skynetDevSecret;
 }
 
+const secret = resolveSecret();
+
+// Acceso con Google, solo si hay credenciales. Entra como invitado y con un alias:
+// ni el nombre ni el correo se guardan ni viajan en la sesión.
+const google = process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
+  ? [
+      GoogleProvider({
+        clientId: process.env.GOOGLE_CLIENT_ID,
+        clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+        authorization: { params: { scope: 'openid email', prompt: 'select_account' } },
+        checks: ['pkce', 'state', 'nonce'],
+        profile: ({ sub }) => ({ id: `google:${sub}`, name: aliasFor(sub, secret), rank: 'guest', accessLevel: 1 }),
+      }),
+    ]
+  : [];
+
 export const authOptions = {
   providers: [
+    ...google,
     CredentialsProvider({
       name: 'Skynet Access Portal',
       credentials: {
@@ -56,6 +75,7 @@ export const authOptions = {
     }),
   ],
   callbacks: {
+    signIn: ({ account, profile }) => account?.provider !== 'google' || profile?.email_verified === true,
     async jwt({ token, user }) {
       if (user) {
         token.rank = user.rank;
@@ -72,10 +92,11 @@ export const authOptions = {
   },
   pages: {
     signIn: '/login',
+    error: '/login',
   },
   session: {
     strategy: 'jwt',
     maxAge: 30 * 60, // 30 minutos
   },
-  secret: resolveSecret(),
+  secret,
 };

@@ -3,7 +3,7 @@
 import { useEffect, useImperativeHandle, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { calm, createStage, damp, Glide } from '../three/stage';
-import { dressEndo, loadEndo } from '../three/endo';
+import { dressEndo, each, loadEndo } from '../three/endo';
 
 // Holograma: solo se ven los contornos, como una radiografía
 const hologram = (color, power) =>
@@ -40,29 +40,118 @@ function buildBed(scene) {
     scene.add(floor);
 }
 
-// Brazo de grúa que sostiene la pieza
+const BEAM = 15;
+const UP = new THREE.Vector3(0, 1, 0);
+const HEADWARD = new THREE.Vector3(0, 0, -1);
+
+// Grúa con una garra por pieza. Cada garra mide la pieza que lleva y cierra sus dos dedos
+// justo donde tocan la superficie, así que se adapta a cualquier forma.
 function buildCrane(scene) {
-    const steel = new THREE.MeshStandardMaterial({ color: '#59656a', metalness: 1, roughness: 0.35 });
+    const steel = new THREE.MeshStandardMaterial({ color: '#b4bfc3', metalness: 0.7, roughness: 0.42 });
+    const pad = new THREE.MeshStandardMaterial({ color: '#c01c0c', metalness: 0.4, roughness: 0.6 });
     const crane = new THREE.Group();
-    const beam = new THREE.Mesh(new THREE.BoxGeometry(13, 0.5, 0.7), steel);
-    beam.position.y = 9;
-    const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1, 8), steel);
-    const claw = new THREE.Group();
-    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.24, 0.42, 6), steel);
-    claw.add(hub);
-    for (let i = 0; i < 3; i++) {
-        const finger = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.75, 0.14), steel);
-        const a = (i / 3) * Math.PI * 2;
-        finger.position.set(Math.cos(a) * 0.32, -0.45, Math.sin(a) * 0.32);
-        finger.rotation.set(Math.sin(a) * 0.35, -a, -Math.cos(a) * 0.35);
-        claw.add(finger);
-    }
-    crane.add(beam, cable, claw);
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(16, 0.5, 0.7), steel);
+    beam.position.y = BEAM;
+    crane.add(beam);
     scene.add(crane);
-    return { crane, beam, cable, claw };
+    const bar = (material = steel, geo = new THREE.BoxGeometry(1, 1, 1)) => {
+        const m = new THREE.Mesh(geo, material);
+        crane.add(m);
+        return m;
+    };
+    const way = new THREE.Vector3();
+    const span = (mesh, a, b, thick) => {
+        way.subVectors(b, a);
+        mesh.position.addVectors(a, b).multiplyScalar(0.5);
+        mesh.quaternion.setFromUnitVectors(UP, way.clone().normalize());
+        mesh.scale.set(thick, way.length(), thick);
+    };
+    const claws = [0, 1].map(() => ({
+        cable: bar(), hub: bar(steel, new THREE.CylinderGeometry(0.5, 0.36, 1, 8)),
+        fingers: [-1, 1].map((side) => ({ side, arm: bar(), tip: bar(), pad: bar(pad), knuckle: bar(steel, new THREE.SphereGeometry(0.5, 14, 10)) })),
+        grip: null, open: 1
+    }));
+    const root = new THREE.Vector3(), elbow = new THREE.Vector3(), touch = new THREE.Vector3(), top = new THREE.Vector3();
+    const ray = new THREE.Raycaster(), axis = new THREE.Vector3(), start = new THREE.Vector3();
+
+    return {
+        crane,
+        // Mide las piezas en su sitio: por dónde agarrarlas y a qué distancia está el metal
+        grab(objects) {
+            claws.forEach((claw, i) => {
+                const object = objects[i];
+                claw.grip = null;
+                if (!object) return;
+                const box = new THREE.Box3().setFromObject(object), size = box.getSize(new THREE.Vector3()), center = box.getCenter(new THREE.Vector3());
+                axis.set(size.x <= size.z ? 1 : 0, 0, size.x <= size.z ? 0 : 1);
+                const half = Math.min(size.x, size.z) / 2, long = Math.max(size.x, size.z);
+                const s = THREE.MathUtils.clamp(size.length() * 0.3, 0.22, 1.3);
+                // Prueba varias alturas y posiciones a lo largo de la pieza hasta dar con metal a ambos lados
+                let best = null;
+                for (const along of [0, 0.12, -0.12, 0.25, -0.25, 0.4, -0.4]) {
+                    for (const height of [0, 0.2, -0.2]) {
+                        const hits = [-1, 1].map((side) => {
+                            start.copy(center).addScaledVector(axis, side * (half + 1));
+                            start.y += height * size.y;
+                            start[axis.x ? 'z' : 'x'] += along * long;
+                            ray.set(start, axis.clone().multiplyScalar(-side));
+                            const hit = ray.intersectObject(object, true)[0];
+                            return hit ? half + 1 - hit.distance : null;
+                        });
+                        if (hits[0] === null || hits[1] === null) continue;
+                        const spot = center.clone();
+                        spot.y += height * size.y;
+                        spot[axis.x ? 'z' : 'x'] += along * long;
+                        best = { spot, reach: hits };
+                        break;
+                    }
+                    if (best) break;
+                }
+                best ??= { spot: center.clone(), reach: [half, half] };
+                claw.grip = { ...best, axis: axis.clone(), s, top: box.max.y + s * 0.75 };
+                claw.open = 1;
+            });
+        },
+        pose(offset, closed, raise, dt) {
+            let z = 0, used = 0;
+            claws.forEach((claw) => {
+                const { grip } = claw, shown = Boolean(grip);
+                [claw.cable, claw.hub, ...claw.fingers.flatMap((f) => [f.arm, f.tip, f.pad, f.knuckle])].forEach((m) => (m.visible = shown));
+                if (!shown) return;
+                claw.open = damp(claw.open, closed ? 0 : 1, 9, dt);
+                const { s } = grip;
+                top.copy(grip.spot).add(offset);
+                top.y = grip.top + offset.y + raise;
+                claw.hub.position.copy(top);
+                claw.hub.scale.set(s * 0.5, s * 0.34, s * 0.5);
+                span(claw.cable, top, start.set(top.x, BEAM, top.z), s * 0.05);
+                claw.fingers.forEach((f, i) => {
+                    const reach = grip.reach[i] + claw.open * s * 0.55;
+                    touch.copy(grip.spot).add(offset).addScaledVector(grip.axis, f.side * (reach + s * 0.05));
+                    touch.y += raise;
+                    root.copy(top).addScaledVector(grip.axis, f.side * s * 0.2);
+                    elbow.copy(touch).addScaledVector(grip.axis, f.side * s * 0.32);
+                    elbow.y = THREE.MathUtils.lerp(touch.y, top.y, 0.72);
+                    span(f.arm, root, elbow, s * 0.1);
+                    span(f.tip, elbow, touch, s * 0.085);
+                    f.knuckle.position.copy(elbow);
+                    f.knuckle.scale.setScalar(s * 0.17);
+                    f.pad.position.copy(touch);
+                    f.pad.quaternion.identity();
+                    f.pad.scale.set(grip.axis.x ? s * 0.07 : s * 0.24, s * 0.2, grip.axis.x ? s * 0.24 : s * 0.07);
+                });
+                z += top.z;
+                used++;
+            });
+            beam.visible = used > 0;
+            if (used) beam.position.z = z / used;
+        },
+        drop: () => claws.forEach((claw) => (claw.grip = null))
+    };
 }
 
-export default function Bed({ ref, model, steps, index, held, onPlace, finished, label }) {
+// `field` es el hueco libre entre los paneles: la cámara centra ahí la acción
+export default function Bed({ ref, field, model, steps, index, held, onPlace, finished, label }) {
     const host = useRef(null);
     const api = useRef(null);
     const latest = useRef(null);
@@ -78,12 +167,15 @@ export default function Bed({ ref, model, steps, index, held, onPlace, finished,
         let alive = true, ready = false;
         const body = new THREE.Group(); // tumbado: la cabeza hacia -Z y la cara hacia arriba
         body.rotation.x = -Math.PI / 2;
-        const focus = { center: new THREE.Vector3(0, 0, -9), size: 20, dir: new THREE.Vector3(0.28, 1, 0.42) };
+        const focus = { center: new THREE.Vector3(0, 0, -9), size: 20, dir: new THREE.Vector3(0.8, 1, -0.35) };
+        const spin = { yaw: 0, pitch: 0, zoom: 1 }; // lo que gira y acerca el jugador, además de la vista del paso
         const eye = new THREE.Vector3(10, 26, 14), look = focus.center.clone(), goal = new THREE.Vector3();
         const offset = new THREE.Vector3(), wish = new THREE.Vector3();
         const ghost = hologram('#5bc0d0', 0.42), socket = hologram('#7fe0ff', 1);
         const solid = new THREE.MeshStandardMaterial({ color: model.color, metalness: 1, roughness: model.id === 't600' ? 0.5 : 0.27 });
-        const lift = new Glide(offset), sight = new Glide(eye), aim = new Glide(look), claw = new THREE.Vector3(0, 7, -9), hook = new Glide(claw), reach = new THREE.Vector3(), front3 = new THREE.Vector3(0, 7.9, -9);
+        const lift = new Glide(offset), sight = new Glide(eye), aim = new Glide(look), shift = new THREE.Vector3(), front3 = new THREE.Vector3(0, 7.9, -9);
+        let raise = 0, letGo = 0, spread = '';
+        const finish = new Map(); // acabado de cada malla; en userData se rompería al clonar
         let parts = {}, carrying = false, dragging = false, placing = false, standing = 0, current = null, orbit = 0;
         const holder = new THREE.Group();
         body.add(holder);
@@ -110,18 +202,28 @@ export default function Bed({ ref, model, steps, index, held, onPlace, finished,
                         carrying = false;
                         offset.set(0, 0, 0);
                         holder.position.set(0, 0, 0);
+                        letGo = 1.3;
                         latest.current.onPlace();
                     }
                 }
-                const spot = body.localToWorld(goal.copy(current?.center ?? focus.center).add(carrying ? offset : wish.set(0, 0, 0).add(offset)));
-                const top = carrying ? spot.y + focus.size * 0.4 : 7;
-                hook.to(reach.set(spot.x, top, spot.z), dragging ? 0.14 : 0.45, dt);
-                crane.claw.position.copy(claw);
-                crane.claw.scale.setScalar(damp(crane.claw.scale.x, THREE.MathUtils.clamp(focus.size * 0.32, 0.35, 1.6), 5, dt));
-                crane.beam.position.z = crane.claw.position.z;
-                crane.cable.position.set(crane.claw.position.x, (9 + crane.claw.position.y) / 2, crane.claw.position.z);
-                crane.cable.scale.y = Math.max(0.1, 9 - crane.claw.position.y);
+                // La garra sigue a la pieza; al colocarla se abre y sube
+                if (!carrying && letGo > 0) {
+                    letGo -= dt;
+                    if (letGo < 0.75) raise += dt * focus.size * 1.6;
+                    if (letGo <= 0) crane.drop();
+                }
+                crane.pose(shift.copy(offset).applyQuaternion(body.quaternion), carrying || letGo > 0.95, raise, dt);
                 crane.crane.visible = !standing;
+                guide.visible = carrying && !placing;
+                if (guide.visible) {
+                    const p = guide.geometry.attributes.position;
+                    p.setXYZ(0, focus.center.x + shift.x, focus.center.y + shift.y, focus.center.z + shift.z);
+                    p.setXYZ(1, focus.center.x, focus.center.y, focus.center.z);
+                    p.needsUpdate = true;
+                    guide.computeLineDistances();
+                    guide.material.opacity = 0.55 + Math.sin(t * 5) * 0.3;
+                }
+                recentre();
 
                 if (sparkLife > 0) {
                     sparkLife -= dt;
@@ -147,11 +249,12 @@ export default function Bed({ ref, model, steps, index, held, onPlace, finished,
                     front.position.copy(eye);
                     aim.to(front3, 1.1, dt);
                 } else {
-                    // En pantallas altas y estrechas hace falta alejarse
-                    const distance = Math.max(focus.size * 2.1, 3.4) * Math.max(1, 1.15 / camera.aspect);
-                    goal.copy(focus.dir).normalize().multiplyScalar(distance).add(focus.center);
+                    // Cabe la pieza y su hueco: en pantallas estrechas hace falta alejarse
+                    const distance = Math.max(focus.size * 1.95, 2.4) * Math.max(1, 1.05 / free.aspect) * free.shrink * spin.zoom;
+                    goal.copy(facing()).multiplyScalar(distance).add(focus.center);
                     aim.to(focus.center, 0.9, dt);
                 }
+                camera.up.lerpVectors(HEADWARD, UP, standing ? THREE.MathUtils.smoothstep(standing, 0, 1) : 0).normalize();
                 sight.to(goal, still ? 0.03 : 1.1, dt);
                 camera.position.copy(eye);
                 camera.lookAt(look);
@@ -164,9 +267,38 @@ export default function Bed({ ref, model, steps, index, held, onPlace, finished,
             };
         }
         const { scene, camera } = stage;
+        // Dirección de la cámara: la del paso más lo que haya girado el jugador
+        const angle = new THREE.Spherical(), toward = new THREE.Vector3();
+        const facing = () => {
+            // La unidad está tumbada, pero se mira como si estuviera de pie: «arriba» es la coronilla (-Z)
+            const { x, y, z } = focus.dir;
+            angle.setFromVector3(toward.set(x, -z, y).normalize());
+            angle.theta += spin.yaw;
+            angle.phi = THREE.MathUtils.clamp(angle.phi - spin.pitch, 0.15, 2.7);
+            toward.setFromSpherical(angle);
+            return toward.set(toward.x, toward.z, -toward.y);
+        };
+        // Desplaza la imagen para que el centro caiga en el hueco libre entre paneles
+        const free = { aspect: 1, shrink: 1 };
+        const recentre = () => {
+            const all = node.getBoundingClientRect(), gap = field?.current?.getBoundingClientRect();
+            if (!all.width || !all.height) return;
+            const use = gap?.width > 60 && gap.height > 60 && !standing ? gap : all;
+            const x = Math.round(all.left + all.width / 2 - use.left - use.width / 2), y = Math.round(all.top + all.height / 2 - use.top - use.height / 2);
+            const key = `${all.width} ${all.height} ${x} ${y}`;
+            free.aspect = use.width / use.height;
+            free.shrink = Math.min(1.8, all.height / use.height);
+            if (key === spread) return;
+            spread = key;
+            camera.setViewOffset(all.width, all.height, x, y, all.width, all.height);
+        };
         scene.fog = new THREE.Fog('#040607', 45, 95);
         buildBed(scene);
         const crane = buildCrane(scene);
+        const guide = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3)), new THREE.LineDashedMaterial({ color: '#9fe9f7', dashSize: 0.12, gapSize: 0.08, transparent: true, depthTest: false }));
+        guide.frustumCulled = false;
+        guide.visible = false;
+        scene.add(guide);
         const lamp = new THREE.SpotLight('#dff6ff', 2600, 80, 0.7, 0.7);
         lamp.position.set(-7, 26, -4);
         lamp.target.position.set(0, 0, -10);
@@ -187,26 +319,70 @@ export default function Bed({ ref, model, steps, index, held, onPlace, finished,
             plane.setFromNormalAndCoplanarPoint(point, focus.center);
             return ray.ray.intersectPlane(plane, hit) ? body.worldToLocal(hit).sub(current.center) : null;
         };
+        // Sobre la pieza, el gesto la arrastra; fuera de ella, gira la cámara. Dos dedos acercan
+        const fingers = new Map(), grabbed = new THREE.Vector3(), ball = new THREE.Sphere();
+        let turning = false, pinch = 0;
+        const zoomBy = (k) => (spin.zoom = THREE.MathUtils.clamp(spin.zoom * k, 0.45, 2.2));
+        const spread2 = () => {
+            const [a, b] = [...fingers.values()];
+            return Math.hypot(a.x - b.x, a.y - b.y);
+        };
         const down = (e) => {
-            if (!carrying || placing) return;
-            dragging = true;
+            fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
             node.setPointerCapture(e.pointerId);
-            move(e);
+            if (fingers.size === 2) {
+                dragging = false;
+                turning = false;
+                pinch = spread2();
+                return;
+            }
+            const at = current && pointer(e);
+            ball.center.copy(focus.center).add(shift.copy(offset).applyQuaternion(body.quaternion));
+            ball.radius = Math.max(0.3, focus.size * 0.62);
+            if (carrying && !placing && at && ray.ray.intersectsSphere(ball)) {
+                dragging = true;
+                grabbed.copy(at).sub(offset);
+            } else turning = true;
         };
         const move = (e) => {
-            if (!dragging) return;
-            const at = pointer(e);
-            if (at) wish.copy(at);
+            const old = fingers.get(e.pointerId);
+            if (!old) return;
+            const dx = e.clientX - old.x, dy = e.clientY - old.y;
+            old.x = e.clientX;
+            old.y = e.clientY;
+            if (fingers.size === 2) {
+                const now = spread2();
+                if (pinch > 0 && now > 0) zoomBy(pinch / now);
+                pinch = now;
+            } else if (turning) {
+                spin.yaw -= dx * 0.006;
+                spin.pitch += dy * 0.005;
+            } else if (dragging) {
+                const at = pointer(e);
+                if (at) wish.copy(at).sub(grabbed);
+                // Cerca del hueco la pieza entra sola
+                if (wish.length() < focus.size * 0.14) {
+                    dragging = false;
+                    handle.place();
+                }
+            }
         };
-        const up = () => {
+        const up = (e) => {
+            fingers.delete(e.pointerId);
+            turning = false;
             if (!dragging) return;
             dragging = false;
-            if (wish.length() < Math.max(0.35, focus.size * 0.3)) handle.place();
+            if (wish.length() < Math.max(0.3, focus.size * 0.34)) handle.place();
+        };
+        const wheel = (e) => {
+            e.preventDefault();
+            zoomBy(Math.exp(e.deltaY * 0.0012));
         };
         node.addEventListener('pointerdown', down);
         node.addEventListener('pointermove', move);
         node.addEventListener('pointerup', up);
         node.addEventListener('pointercancel', up);
+        node.addEventListener('wheel', wheel, { passive: false });
 
         const handle = {
             // Lleva la cámara al paso y enciende el hueco que toca
@@ -216,18 +392,21 @@ export default function Bed({ ref, model, steps, index, held, onPlace, finished,
                 Object.entries(parts).forEach(([name, mesh]) => {
                     const mine = step?.parts.includes(name);
                     if (mesh.parent !== body) body.add(mesh);
-                    mesh.material = done.has(name) ? mesh.userData.finish : mine ? socket : ghost;
-                    mesh.renderOrder = done.has(name) ? 0 : 1;
+                    each(mesh, (m) => {
+                        m.material = done.has(name) ? finish.get(m) : mine ? socket : ghost;
+                        m.renderOrder = done.has(name) ? 0 : 1;
+                    });
                     if (mine) box.expandByObject(mesh);
                 });
                 while (holder.children.length) holder.remove(holder.children[0]);
                 carrying = placing = false;
                 offset.set(0, 0, 0);
                 lift.stop();
-                if (!step) return;
+                Object.assign(spin, { yaw: 0, pitch: 0, zoom: 1 });
+                if (!step || box.isEmpty()) return;
                 const world = box.getCenter(new THREE.Vector3());
                 focus.center.copy(world);
-                focus.size = Math.max(0.55, box.getSize(new THREE.Vector3()).length() * 0.62);
+                focus.size = Math.max(0.5, box.getSize(new THREE.Vector3()).length());
                 focus.dir.set(...step.view);
                 current = { center: body.worldToLocal(world.clone()), step };
             },
@@ -235,15 +414,27 @@ export default function Bed({ ref, model, steps, index, held, onPlace, finished,
                 if (!ready || !current) return;
                 while (holder.children.length) holder.remove(holder.children[0]);
                 current.step.parts.forEach((name) => {
-                    const copy = parts[name].clone();
-                    copy.material = good ? parts[name].userData.finish : bad;
+                    if (!parts[name]) return;
+                    const copy = parts[name].clone(), looks = [];
+                    each(parts[name], (m) => looks.push(finish.get(m)));
+                    each(copy, (m) => {
+                        const look = looks.shift();
+                        m.material = good ? look : bad;
+                        m.renderOrder = 2;
+                    });
                     holder.add(copy);
                 });
-                // Entra por el lado del que mira la cámara
-                const d = focus.size;
-                offset.set(d * 1.6, 0, d * 2.4);
+                holder.position.set(0, 0, 0);
+                body.updateWorldMatrix(true, true);
+                crane.grab(holder.children);
+                raise = letGo = 0;
+                // Espera junto al hueco, en el plano de la pantalla: a la derecha, o encima si es estrecha
+                const d = focus.size, view = facing(), right = new THREE.Vector3().crossVectors(HEADWARD, view).normalize(), above = new THREE.Vector3().crossVectors(view, right);
+                const [x, y] = free.aspect > 1.1 ? [0.62, 0.2] : [0.18, 0.5];
+                const flat = body.quaternion.clone().invert();
+                wish.copy(right).multiplyScalar(d * x).addScaledVector(above, d * y).applyQuaternion(flat);
+                offset.copy(right).multiplyScalar(d * x * 2.6).addScaledVector(above, d * (y + 1)).applyQuaternion(flat);
                 lift.stop();
-                wish.set(d * 0.55, d * 0.12, d * 0.45);
                 carrying = true;
                 placing = false;
             },
@@ -255,17 +446,19 @@ export default function Bed({ ref, model, steps, index, held, onPlace, finished,
             eject() {
                 while (holder.children.length) holder.remove(holder.children[0]);
                 carrying = false;
+                offset.set(0, 0, 0);
+                crane.drop();
                 alert.intensity = 500;
                 setTimeout(() => (alert.intensity = 0), 260);
             },
             sparks(color = '#ffd9a0') {
                 if (still) return;
                 sparkMat.color.set(color);
-                sparkMat.size = Math.max(0.03, focus.size * 0.02);
+                sparkMat.size = Math.max(0.03, focus.size * 0.013);
                 sparkLife = 1;
                 const p = sparkGeo.attributes.position;
                 speeds.forEach((v, i) => {
-                    v.set(Math.random() - 0.5, Math.random() * 0.9, Math.random() - 0.5).multiplyScalar(focus.size * 4);
+                    v.set(Math.random() - 0.5, Math.random() * 0.9, Math.random() - 0.5).multiplyScalar(focus.size * 2.4);
                     p.setXYZ(i, focus.center.x, focus.center.y, focus.center.z);
                 });
             },
@@ -278,21 +471,26 @@ export default function Bed({ ref, model, steps, index, held, onPlace, finished,
         api.current = handle;
 
         const names = steps.flatMap((s) => s.parts);
-        // El T-800 se monta con las piezas del usuario, si las ha importado
+        // Se monta con las piezas del usuario, si las ha importado; cada serie cambia el acabado
         loadEndo(names)
-            .then((loaded) => (model.id === 't800' ? dressEndo(loaded).catch((error) => (console.error(error), loaded)) : loaded))
+            .then((loaded) => dressEndo(loaded, names).catch((error) => (console.error(error), loaded)))
             .then((loaded) => {
                 if (!alive) return;
                 parts = loaded;
-                Object.entries(parts).forEach(([name, mesh]) => {
-                    if (name.startsWith('eye')) mesh.material.emissive.set(model.eye);
-                    else if (mesh.material.name) mesh.material.side = THREE.DoubleSide; // acabado propio
-                    else if (!['cpu', 'ram', 'cell'].includes(name)) {
-                        mesh.material.dispose();
-                        mesh.material = solid;
-                    }
-                    mesh.userData.finish = mesh.material;
-                    body.add(mesh);
+                Object.entries(parts).forEach(([name, part]) => {
+                    each(part, (mesh) => {
+                        const kind = mesh.material.name;
+                        if (name.startsWith('eye') && (!kind || kind === 'optica')) mesh.material.emissive.set(model.eye);
+                        else if (kind) {
+                            mesh.material.side = THREE.DoubleSide;
+                            if (model.id !== 't800' && kind !== 'cable') mesh.material.color.set(model.color);
+                        } else if (!['cpu', 'ram', 'cell'].includes(name)) {
+                            mesh.material.dispose();
+                            mesh.material = solid;
+                        }
+                        finish.set(mesh, mesh.material);
+                    });
+                    body.add(part);
                 });
                 ready = true;
                 node.dispatchEvent(new Event('ready'));
@@ -305,11 +503,12 @@ export default function Bed({ ref, model, steps, index, held, onPlace, finished,
             node.removeEventListener('pointermove', move);
             node.removeEventListener('pointerup', up);
             node.removeEventListener('pointercancel', up);
-            Object.values(parts).forEach((m) => m.userData.finish?.dispose());
+            node.removeEventListener('wheel', wheel);
+            finish.forEach((m) => m.dispose());
             [ghost, socket, solid, bad].forEach((m) => m.dispose());
             stage.dispose();
         };
-    }, [model, steps]);
+    }, [model, steps, field]);
 
     // Paso actual: también cuando el modelo termina de cargar
     useEffect(() => {

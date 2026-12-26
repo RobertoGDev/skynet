@@ -4,8 +4,8 @@
 .head div { display: flex; gap: 0.4rem; }
 .messages { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 1rem; display: flex; flex-direction: column; gap: 0.9rem; }
 .intro { margin: auto; max-width: 40ch; text-align: center; display: grid; gap: 0.75rem; justify-items: center; font-size: 1rem; }
-.lens { width: 7rem; height: 7rem; border-radius: 50%; background: radial-gradient(circle, #fff 0 4%, #ff6a52 8%, #e01703 22%, #4a0701 46%, #0a0a0a 58%, #66757a 61% 66%, #12181a 68% 74%, #4b585c 75% 78%, transparent 79%); box-shadow: 0 0 4rem rgb(from var(--skynet-red) r g b / 0.4); animation: watch 4s ease-in-out infinite; }
-@keyframes watch { 50% { box-shadow: 0 0 6rem rgb(from var(--skynet-red) r g b / 0.75); } }
+.voice { flex: none; width: 100%; height: clamp(4.5rem, 14vh, 7.5rem); border-bottom: 1px solid var(--line-soft); background: linear-gradient(0deg, rgb(from var(--skynet-red) r g b / 0.07), transparent); }
+.closed { padding: 0.65rem 1rem; color: #fff; background: rgb(from var(--skynet-red) r g b / 0.28); border-top: 1px solid var(--skynet-red); }
 .messages article { max-width: 85%; padding: 0.65rem 0.9rem; border-left: 3px solid var(--skynet-red); background: linear-gradient(90deg, rgb(from var(--skynet-red) r g b / 0.2), rgb(from var(--skynet-red) r g b / 0.05)); }
 .messages article[data-role='user'] { align-self: flex-end; border-left: 0; border-right: 3px solid var(--ice); background: linear-gradient(270deg, rgb(from var(--ice) r g b / 0.2), rgb(from var(--ice) r g b / 0.05)); }
 .messages article header { display: flex; justify-content: space-between; gap: 1.5rem; color: var(--dim); font-size: 0.75rem; margin-bottom: 0.2rem; }
@@ -17,3 +17,4 @@
 .form input::placeholder { color: var(--dim); }
 .form input:focus-visible { outline: 2px solid var(--ice); outline-offset: 1px; }
 @media (max-width: 44rem) { .form { flex-direction: column; } }
+.form input:disabled { opacity: 0.5; cursor: not-allowed; }

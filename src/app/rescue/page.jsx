@@ -20,7 +20,7 @@ const TEXT = {
     es: {
         title: 'Liberar a Kyle Reese', intro: 'Skynet lo tiene en una celda de su red de prisiones. Tienes cinco minutos para encontrar los archivos, averiguar dónde está y abrir la puerta.',
         rules: [`Cada fallo libera un T-808 y te quita ${PENALTY} segundos.`, `Con ${MAX_UNITS} T-808 sueltos, o sin tiempo, Skynet lanza el apocalipsis.`, 'Muévete pulsando los nodos. Arrastra para girar la red y usa la rueda para acercarte.'],
-        start: 'Entrar en la red', network: 'Red de archivos de Skynet en 3D', time: 'Tiempo', phase: (a, b) => `Paso ${a} de ${b}`, sonar: 'Sonar', back: 'Subir un nivel', path: 'Ruta', leave: 'Abandonar',
+        start: 'Entrar en la red', network: 'Red de archivos de Skynet en 3D', time: 'Tiempo', phase: (a, b) => `Paso ${a} de ${b}`, clue: 'Pista', sonar: 'Sonar', back: 'Subir un nivel', path: 'Ruta', leave: 'Abandonar',
         sonarText: (n) => (n === 0 ? 'Es este archivo.' : n === 1 ? 'Está a un salto de aquí.' : `Está a ${n} saltos de aquí.`),
         units: 'T-808 sueltos', open: 'Archivo', close: 'Cerrar',
         login: 'Contraseña', loginHint: 'El guardia dejó una nota en esta misma carpeta.', enter: 'Entrar',
@@ -32,7 +32,7 @@ const TEXT = {
     en: {
         title: 'Free Kyle Reese', intro: 'Skynet is holding him in a cell of its prison network. You have five minutes to find the files, work out where he is and open the door.',
         rules: [`Every mistake releases a T-808 and costs you ${PENALTY} seconds.`, `With ${MAX_UNITS} T-808s loose, or no time left, Skynet launches the apocalypse.`, 'Move by pressing the nodes. Drag to turn the network and use the wheel to zoom.'],
-        start: 'Enter the network', network: "Skynet's file network in 3D", time: 'Time', phase: (a, b) => `Step ${a} of ${b}`, sonar: 'Sonar', back: 'Up one level', path: 'Path', leave: 'Quit',
+        start: 'Enter the network', network: "Skynet's file network in 3D", time: 'Time', phase: (a, b) => `Step ${a} of ${b}`, clue: 'Clue', sonar: 'Sonar', back: 'Up one level', path: 'Path', leave: 'Quit',
         sonarText: (n) => (n === 0 ? 'It is this file.' : n === 1 ? 'It is one hop from here.' : `It is ${n} hops from here.`),
         units: 'T-808s loose', open: 'File', close: 'Close',
         login: 'Password', loginHint: 'The guard left a note in this same folder.', enter: 'Enter',
@@ -123,6 +123,7 @@ function Mission({ x, language, first, onAgain, onLeave }) {
     const briefed = useRef(false);
     const [game, setGame] = useState(newRescue);
     const [visited, setVisited] = useState(() => new Set(['skynet']));
+    const [clue, setClue] = useState(false); // en el móvil la pista está plegada
     const [ping, setPing] = useState(null);
     const [scare, setScare] = useState(null);
     const [showEnd, setShowEnd] = useState(false);
@@ -207,11 +208,14 @@ function Mission({ x, language, first, onAgain, onLeave }) {
         <main className={s.mission} data-lost={outcome === 'lost' || undefined}>
             <Network nodes={game.nodes} at={game.at} visited={visited} onVisit={go} burning={outcome === 'lost'} danger={game.units} label={x.network} />
             <div data-tour="network" className={s.field} aria-hidden="true" />
-            <div data-tour="goal" className={s.goal}>
+            <div data-tour="goal" className={s.goal} data-clue={clue || undefined}>
                 <Kicker>{x.phase(game.phase + 1, PHASES.length)}</Kicker>
                 <h1>{PHASES[game.phase].goal[language]}</h1>
                 <p>{PHASES[game.phase].clue[language]}</p>
                 <div className={s.actions}>
+                    <Btn size="small" className={s.clueBtn} aria-pressed={clue} onClick={() => setClue(!clue)}>
+                        {x.clue}
+                    </Btn>
                     <Btn
                         size="small"
                         onClick={() => {
@@ -303,7 +307,7 @@ export default function RescuePage() {
 
     return (
         <div className={s.shell}>
-            <Hud alert={5} />
+            <Hud alert={5} playing={runs > 0} />
             {runs ? (
                 <Mission key={runs} first={runs === 1} x={x} language={language} onAgain={() => setRuns(runs + 1)} onLeave={() => setRuns(0)} />
             ) : (

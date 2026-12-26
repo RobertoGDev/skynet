@@ -218,7 +218,7 @@ function Session({ role, x, language, first, onAgain, onLeave }) {
                         submit(text);
                     }}>
                     <label htmlFor="command">{game.awaiting ? `${game.awaiting}:` : `${game.host === HOME ? role : game.host}$`}</label>
-                    <input ref={input} id="command" name="command" type={game.awaiting && !stuck ? 'password' : 'text'} aria-label={x.input} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={keys} autoComplete="off" autoCapitalize="none" spellCheck={false} autoFocus disabled={outcome !== null} />
+                    <input ref={input} id="command" name="command" type={game.awaiting && !stuck ? 'password' : 'text'} aria-label={x.input} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={keys} autoComplete="off" autoCapitalize="none" spellCheck={false} autoFocus={matchMedia('(pointer: fine)').matches} disabled={outcome !== null} />
                     <Btn type="submit" size="small" data-silent="" disabled={outcome !== null}>
                         {x.send}
                     </Btn>
@@ -266,7 +266,7 @@ export default function HackPage() {
 
     return (
         <div className={s.shell}>
-            <Hud alert={4} />
+            <Hud alert={4} playing={game !== null} />
             {game ? (
                 <Session key={game.run} role={game.role} first={game.run === 0} x={x} language={language} onLeave={() => (stopLoop(), setGame(null))} onAgain={() => setGame({ ...game, run: game.run + 1 })} />
             ) : (

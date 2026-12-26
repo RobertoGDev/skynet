@@ -25,3 +25,5 @@ If this project is shared publicly, a link to soundza.com is appreciated, e.g. '
 - whistle.mp3 — "Falling Meteor Whistle Descending Pitch" — https://soundza.com/sound/falling-meteor-whistle-descending-pitch [AI-generated]
 
 Generados con IA en Soundza: clamp.mp3, launch.mp3, sonar.mp3
+- scream.mp3 — "Demonic Woman Scream" — https://soundza.com/sound/demonic-woman-scream
+- static.mp3 — "Pixel Radio Glitch" — https://soundza.com/sound/pixel-radio-glitch

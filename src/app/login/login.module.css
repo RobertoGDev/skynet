@@ -22,3 +22,10 @@
 }
 
 .logo { font-weight: 700; letter-spacing: normal; }
+
+.maker { display: flex; align-items: center; gap: 0.9rem; margin-bottom: 1rem; color: var(--skynet-red); font: 400 clamp(0.9375rem, 1.7vw, 1.375rem) var(--display); letter-spacing: 0.08em; text-transform: uppercase; }
+.mark { flex: none; width: clamp(2.75rem, 5vw, 4rem); }
+.google { display: grid; gap: 0.6rem; margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.google p { color: var(--dim); font-size: 0.8125rem; }
+.google button { display: flex; align-items: center; justify-content: center; gap: 0.75rem; min-height: 3rem; padding: 0 1rem; color: #1f1f1f; background: #fff; font: 600 1rem var(--text); cursor: pointer; transition: background-color 0.2s; }
+.google button:hover { background: #dfe7ea; }

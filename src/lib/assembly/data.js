@@ -9,15 +9,18 @@ export const STAGES = [
     { id: 'legs', name: L('Piernas', 'Legs') }
 ];
 
-const SIDE = [0.75, 0.55, -0.85]; // vista al lateral abierto del cráneo
-const FRONT = [0.28, 1, 0.42];
+// Desde dónde mira la cámara. La unidad está tumbada: +Y es el pecho, -Z la coronilla y +X su
+// izquierda. Siempre de tres cuartos, para que la garra entre de lado y no tape el hueco.
+const SIDE = [1, 0.35, -0.12]; // sien abierta
+const FRONT = [0.8, 1, -0.25];
+const VIEWS = { jaw: [0.7, 1, 0.12], neck: [1, 0.7, -0.05], feet: [0.8, 1, -0.7] };
 
 const BASE = [
     { id: 'skull', stage: 'head', parts: ['skull'], locks: 1, name: L('Cráneo', 'Skull'), need: L('Protege el procesador. Debe aguantar munición antiblindaje.', 'Protects the processor. It must withstand armour-piercing rounds.'),
         options: [L('Cráneo de hiperaleación', 'Hyperalloy skull'), L('Cráneo de aluminio', 'Aluminium skull'), L('Casco de polímero', 'Polymer shell')], why: L('Ese material cede con el primer impacto.', 'That material gives way at the first hit.') },
     { id: 'jaw', stage: 'head', parts: ['jaw'], locks: 1, name: L('Mandíbula', 'Jaw'), need: L('Se mueve al hablar: necesita articulación propia.', 'It moves when speaking: it needs its own joint.'),
         options: [L('Mandíbula con servo doble', 'Dual-servo jaw'), L('Mandíbula fija soldada', 'Fixed welded jaw'), L('Rejilla de altavoz', 'Speaker grille')], why: L('Sin articulación no puede imitar la voz humana.', 'Without a joint it cannot mimic human speech.') },
-    { id: 'eyes', stage: 'head', parts: ['eyeL', 'eyeR'], locks: 2, view: [0.12, 1, 0.55], name: L('Ópticas', 'Optics'), need: L('Caza de noche: tiene que ver el calor.', 'It hunts at night: it has to see heat.'),
+    { id: 'eyes', stage: 'head', parts: ['eyeL', 'eyeR'], locks: 2, view: [0.55, 1, -0.05], name: L('Ópticas', 'Optics'), need: L('Caza de noche: tiene que ver el calor.', 'It hunts at night: it has to see heat.'),
         options: [L('Sensores infrarrojos', 'Infrared sensors'), L('Lentes de luz visible', 'Visible-light lenses'), L('Sonar de corto alcance', 'Short-range sonar')], why: L('A oscuras, esa óptica no distingue a un humano.', 'In the dark those optics cannot pick out a human.') },
     { id: 'ram', stage: 'head', parts: ['ram'], locks: 2, view: SIDE, name: L('Memoria RAM', 'RAM'), need: L('Guarda lo que ve mientras decide. Tiene que ser rápida.', 'Holds what it sees while it decides. It must be fast.'),
         options: [L('Módulos RAM de baja latencia', 'Low-latency RAM modules'), L('Cinta magnética', 'Magnetic tape'), L('Memoria de solo lectura', 'Read-only memory')], why: L('La RAM debe leer y escribir en nanosegundos.', 'RAM must read and write within nanoseconds.') },
@@ -25,6 +28,8 @@ const BASE = [
         options: [L('CPU de red neuronal', 'Neural net CPU'), L('Microcontrolador industrial', 'Industrial microcontroller'), L('Coprocesador gráfico', 'Graphics coprocessor')], why: L('Ese chip ejecuta órdenes, pero no aprende.', 'That chip runs orders but cannot learn.') },
     { id: 'plate', stage: 'head', parts: ['plate'], locks: 2, view: SIDE, name: L('Placa craneal', 'Skull plate'), need: L('Sella el zócalo del chip frente al polvo y los impulsos electromagnéticos.', 'Seals the chip socket against dust and electromagnetic pulses.'),
         options: [L('Placa blindada con junta', 'Shielded plate with gasket'), L('Rejilla de ventilación', 'Ventilation grille'), L('Tapa de plástico', 'Plastic cover')], why: L('Un pulso electromagnético borraría el procesador.', 'An electromagnetic pulse would wipe the processor.') },
+    { id: 'hatch', stage: 'head', extra: true, parts: ['hatch'], locks: 1, view: [0.75, 0.55, -1], name: L('Tapa del cráneo', 'Skull hatch'), need: L('Cierra el acceso superior sin dejar juntas a la vista.', 'Closes the top access with no visible seams.'),
+        options: [L('Tapa curva de hiperaleación', 'Curved hyperalloy hatch'), L('Tapa plana atornillada', 'Flat bolted lid'), L('Malla de acero', 'Steel mesh')], why: L('No sigue la curva del cráneo: quedaría una rendija.', 'It does not follow the curve of the skull: it would leave a gap.') },
 
     { id: 'neck', stage: 'torso', parts: ['neck'], locks: 1, name: L('Cuello', 'Neck'), need: L('Sostiene la cabeza y la gira con precisión.', 'Holds the head and turns it precisely.'),
         options: [L('Cervicales con pistones', 'Piston-driven vertebrae'), L('Tubo rígido', 'Rigid tube'), L('Muelle de suspensión', 'Suspension spring')], why: L('Con eso no podría seguir a un objetivo.', 'With that it could not track a target.') },
@@ -38,6 +43,10 @@ const BASE = [
         options: [L('Coraza de hiperaleación', 'Hyperalloy breastplate'), L('Chapa de acero dulce', 'Mild steel sheet'), L('Chaleco de fibra', 'Fibre vest')], why: L('Un impacto llegaría a la célula nuclear.', 'A hit would reach the nuclear cell.') },
     { id: 'shoulders', stage: 'torso', parts: ['shoulders'], locks: 2, name: L('Hombros', 'Shoulders'), need: L('Giran en todas direcciones con carga pesada.', 'Rotate in every direction under heavy load.'),
         options: [L('Rótulas reforzadas', 'Reinforced ball joints'), L('Bisagras simples', 'Simple hinges'), L('Rodamientos de plástico', 'Plastic bearings')], why: L('Un hombro necesita girar en tres ejes.', 'A shoulder needs three axes of rotation.') },
+    { id: 'chestPistons', stage: 'torso', extra: true, parts: ['chestPistons'], locks: 1, name: L('Pistones del pecho', 'Chest pistons'), need: L('Tiran del hombro hacia el esternón para golpear.', 'They pull the shoulder towards the sternum to strike.'),
+        options: [L('Pistones de rótula', 'Ball-ended pistons'), L('Muelles de tracción', 'Tension springs'), L('Barras rígidas', 'Rigid bars')], why: L('El hombro se mueve en arco: hacen falta rótulas en los extremos.', 'The shoulder moves in an arc: it needs ball ends.') },
+    { id: 'cables', stage: 'torso', extra: true, parts: ['cables'], locks: 3, name: L('Cables y mangueras', 'Cables and hoses'), need: L('Llevan la presión y las órdenes de la cabeza a la cadera.', 'They carry pressure and commands from head to hip.'),
+        options: [L('Mangueras blindadas flexibles', 'Flexible armoured hoses'), L('Tubería de cobre', 'Copper piping'), L('Cable doméstico', 'Household cable')], why: L('Se partiría en cuanto la unidad gire la cintura.', 'It would break as soon as the unit twists its waist.') },
 
     { id: 'upper', stage: 'arms', parts: ['upperArmL', 'upperArmR'], locks: 1, name: L('Brazos', 'Upper arms'), need: L('Levantan el peso de un coche.', 'They lift the weight of a car.'),
         options: [L('Brazos con pistón triple', 'Triple-piston arms'), L('Brazos de cable tensado', 'Tensioned-cable arms'), L('Brazos de servo ligero', 'Light servo arms')], why: L('No llegan a la fuerza necesaria.', 'They fall short of the force required.') },
@@ -48,8 +57,14 @@ const BASE = [
 
     { id: 'pelvis', stage: 'legs', parts: ['pelvis'], locks: 2, name: L('Pelvis', 'Pelvis'), need: L('Une el torso con las piernas y mantiene el equilibrio.', 'Joins torso and legs and keeps balance.'),
         options: [L('Pelvis con giroscopio', 'Gyroscopic pelvis'), L('Soporte fijo', 'Fixed mount'), L('Eje de ruedas', 'Wheel axle')], why: L('Sin giroscopio se cae al primer paso.', 'Without a gyroscope it falls at the first step.') },
+    { id: 'waistPistons', stage: 'legs', extra: true, parts: ['waistPistons'], locks: 2, name: L('Pistones de cintura', 'Waist pistons'), need: L('Mantienen el torso recto sobre la pelvis al correr.', 'They keep the torso upright over the pelvis when running.'),
+        options: [L('Amortiguadores dobles', 'Twin dampers'), L('Correas de goma', 'Rubber straps'), L('Puntales fijos', 'Fixed struts')], why: L('El torso cabecearía a cada zancada.', 'The torso would pitch with every stride.') },
     { id: 'thighs', stage: 'legs', parts: ['thighL', 'thighR'], locks: 1, name: L('Muslos', 'Thighs'), need: L('Empujan el cuerpo al correr.', 'They drive the body when running.'),
         options: [L('Fémures hidráulicos', 'Hydraulic femurs'), L('Fémures huecos', 'Hollow femurs'), L('Amortiguadores de moto', 'Motorcycle dampers')], why: L('Se doblarían bajo el peso de la unidad.', "They would buckle under the unit's weight.") },
+    { id: 'hipPistons', stage: 'legs', extra: true, parts: ['hipPistons'], locks: 2, name: L('Pistones de cadera', 'Hip pistons'), need: L('Levantan la pierna con todo el peso del chasis.', 'They lift the leg with the full weight of the chassis.'),
+        options: [L('Pistones de alta presión', 'High-pressure pistons'), L('Servos de juguete', 'Toy servos'), L('Resortes de espiral', 'Coil springs')], why: L('No tienen fuerza para mover el fémur.', 'They are too weak to move the femur.') },
+    { id: 'knees', stage: 'legs', extra: true, parts: ['kneeL', 'kneeR'], locks: 2, name: L('Rodillas', 'Knees'), need: L('Doblan sin holgura aunque cargue el doble de su peso.', 'They bend without play even at twice its own weight.'),
+        options: [L('Rótulas de disco macizo', 'Solid disc joints'), L('Bisagras de puerta', 'Door hinges'), L('Juntas de goma', 'Rubber joints')], why: L('Se deformarían al primer salto.', 'They would deform at the first jump.') },
     { id: 'shins', stage: 'legs', parts: ['shinL', 'shinR'], locks: 1, name: L('Tibias', 'Shins'), need: L('Amortiguan caídas desde gran altura.', 'They absorb falls from great height.'),
         options: [L('Tibias con doble pistón', 'Twin-piston shins'), L('Tibias macizas', 'Solid shins'), L('Tibias telescópicas', 'Telescopic shins')], why: L('No absorben el golpe: se partiría la rodilla.', 'They do not absorb the blow: the knee would snap.') },
     { id: 'feet', stage: 'legs', parts: ['footL', 'footR'], locks: 2, name: L('Pies', 'Feet'), need: L('Pisan escombros sin perder agarre.', 'They step on rubble without losing grip.'),
@@ -79,7 +94,8 @@ export const MODELS = [
     }
 ];
 
-export const stepsOf = (model) => BASE.map((step) => ({ ...step, view: step.view ?? FRONT, ...model.swap[step.id] }));
+// `full`: también los pasos cuyas piezas solo trae el modelo importado (cables, pistones, rodillas…)
+export const stepsOf = (model, full = false) => BASE.filter((step) => full || !step.extra).map((step) => ({ ...step, view: step.view ?? VIEWS[step.id] ?? FRONT, ...model.swap[step.id] }));
 
 // Bandeja: índices barajados; el 0 es el componente correcto
 export function shuffle(count, random = Math.random) {

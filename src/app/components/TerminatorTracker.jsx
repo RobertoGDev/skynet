@@ -2,6 +2,7 @@
 
 import { kmFrom, useFeed } from '../context/useFeed';
 import { useLanguage } from '../context/LanguageContext';
+import Mini from '../three/Mini';
 import s from './dash.module.css';
 
 export default function TerminatorTracker() {
@@ -10,10 +11,9 @@ export default function TerminatorTracker() {
 
     return (
         <ul className={s.unitList}>
-            {units.map((unit) => (
+            {units.map((unit, i) => (
                 <li key={unit.id} data-hunting={unit.mission === 'HUNTING' || undefined}>
-                    {/* Retratos del modelo 3D, con el acero de cada serie */}
-                    <img src={`/images/units/${unit.model.toLowerCase()}.webp`} alt="" width="126" height="176" />
+                    <Mini kind="head" model={unit.model} phase={i * 1.1} />
                     <strong translate="no">
                         {unit.model}-{String(unit.id).padStart(2, '0')}
                     </strong>

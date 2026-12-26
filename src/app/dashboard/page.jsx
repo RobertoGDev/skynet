@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
+import CombatModel from '../components/CombatModel';
 import CountdownClock from '../components/CountdownClock';
 import EventLog from '../components/EventLog';
 import GlobalThreatMap, { Situation } from '../components/GlobalThreatMap';
@@ -13,6 +14,7 @@ import TerminalOutput from '../components/TerminalOutput';
 import TerminatorTracker from '../components/TerminatorTracker';
 import s from '../components/dash.module.css';
 import { useLanguage } from '../context/LanguageContext';
+import Mini from '../three/Mini';
 import Hud from '../ui/Hud';
 import { Btn, Panel } from '../ui/Kit';
 import { useGuard } from '../ui/useGuard';
@@ -20,12 +22,7 @@ import { useGuard } from '../ui/useGuard';
 const TacticalMap = dynamic(() => import('../components/TacticalMap'), { ssr: false });
 const SEEN = 'skynet-terminal-seen';
 
-const MISSIONS = [
-    ['/war', <path key="i" d="M28 4a24 24 0 1 0 0 48 24 24 0 0 0 0-48M4 28h48M28 4c-16 14-16 34 0 48M28 4c16 14 16 34 0 48" />],
-    ['/assembly', null],
-    ['/hack', <path key="i" d="M5 9h46v32H5zM12 18l8 7-8 7M24 33h12M20 49h16" />],
-    ['/rescue', <path key="i" d="M9 5h38v46H9zM18 5v46M28 5v46M38 5v46M9 28h38" />]
-];
+const MISSIONS = [['/war', 'gun'], ['/assembly', 'build'], ['/hack', 'keys'], ['/rescue', 'door']];
 const TEXT = {
     es: {
         replay: 'Terminal',
@@ -88,13 +85,7 @@ export default function DashboardPage() {
                 <nav className={s.missions} aria-label={language === 'en' ? 'Simulations' : 'Simulaciones'}>
                     {MISSIONS.map(([href, icon], i) => (
                         <Link key={href} href={href}>
-                            {icon ? (
-                                <svg viewBox="0 0 56 56" aria-hidden="true">
-                                    {icon}
-                                </svg>
-                            ) : (
-                                <img src="/images/units/t-800.webp" alt="" width="126" height="176" />
-                            )}
+                            <Mini kind={icon} />
                             <strong>{x.missions[i][0]}</strong>
                             <span>{x.missions[i][1]}</span>
                         </Link>
@@ -108,6 +99,9 @@ export default function DashboardPage() {
                 </Panel>
                 <Panel title={t('TERMINATOR_TRACKER')} className={s.units}>
                     <TerminatorTracker />
+                </Panel>
+                <Panel title={t('COMBAT_MODEL')} flush className={s.model}>
+                    <CombatModel />
                 </Panel>
                 <Panel title={t('THREAT_MAP')} flush className={s.threat}>
                     <GlobalThreatMap />

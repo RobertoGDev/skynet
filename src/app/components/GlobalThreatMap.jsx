@@ -6,10 +6,9 @@ import { useLanguage } from '../context/LanguageContext';
 import s from './dash.module.css';
 
 const TacticalMap = dynamic(() => import('./TacticalMap'), { ssr: false });
-const T800 = dynamic(() => import('../three/T800'), { ssr: false });
 const TEXT = {
-    es: { figure: 'Endoesqueleto T-800 girando sobre su eje', spec: 'Cyberdyne Systems modelo 101', around: 'Entorno de', guess: 'ubicación no compartida', cells: 'células activas', cell: 'Resistencia', unit: 'Unidad propia' },
-    en: { figure: 'T-800 endoskeleton turning on its axis', spec: 'Cyberdyne Systems Model 101', around: 'Around', guess: 'location not shared', cells: 'active cells', cell: 'Resistance', unit: 'Own unit' }
+    es: { around: 'Entorno de', guess: 'ubicación no compartida', cells: 'células activas', cell: 'Resistencia', unit: 'Unidad propia' },
+    en: { around: 'Around', guess: 'location not shared', cells: 'active cells', cell: 'Resistance', unit: 'Own unit' }
 };
 
 export function Situation() {
@@ -41,23 +40,12 @@ export function Situation() {
 }
 
 export default function GlobalThreatMap() {
-    const { language } = useLanguage();
-    const x = TEXT[language] ?? TEXT.es;
     return (
-        <div className={s.split}>
-            <div className={s.figure}>
-                <T800 label={x.figure} />
-                <p className={s.figureInfo}>
-                    <strong>T-800</strong>
-                    <span>{x.spec}</span>
-                </p>
+        <div className={s.map}>
+            <div>
+                <TacticalMap />
             </div>
-            <div className={s.map}>
-                <div>
-                    <TacticalMap />
-                </div>
-                <Situation />
-            </div>
+            <Situation />
         </div>
     );
 }
