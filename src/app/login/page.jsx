@@ -34,6 +34,15 @@ const GoogleMark = () => (
     </svg>
 );
 
+// Cada entrada, con contraseña o con Google, vuelve a pasar por la consola de arranque
+function replayBoot() {
+    try {
+        sessionStorage.removeItem('skynet-terminal-seen');
+    } catch {
+        // Sin almacenamiento la secuencia de arranque sale siempre
+    }
+}
+
 export default function LoginPage() {
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
@@ -94,11 +103,7 @@ export default function LoginPage() {
             }
             play('door', { volume: 0.8 });
             if (language === 'es') say('welcome');
-            try {
-                sessionStorage.removeItem('skynet-terminal-seen');
-            } catch {
-                // Sin almacenamiento la secuencia de arranque sale siempre
-            }
+            replayBoot();
             router.push('/dashboard');
         } catch (failure) {
             console.error(t('AUTH_ERROR'), failure);
@@ -151,7 +156,7 @@ export default function LoginPage() {
                         {google ? (
                             <div className={s.google}>
                                 <p>{x.or}</p>
-                                <button type="button" onClick={() => signIn('google', { callbackUrl: '/dashboard' })}>
+                                <button type="button" onClick={() => (replayBoot(), signIn('google', { callbackUrl: '/dashboard' }))}>
                                     <GoogleMark />
                                     {x.google}
                                 </button>
