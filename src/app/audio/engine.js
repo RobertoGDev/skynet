@@ -1,9 +1,11 @@
 // Motor de sonido único: efectos, voces grabadas y ambiente, con volumen por canal.
 // Los navegadores solo dejan sonar tras un gesto: unlock() se llama en el primero.
-let ctx, master, fx, scene, voice, bed, meter;
+let ctx, master, fx, scene, voice, bed, beat, meter;
 let enabled = true;
 let wantAmbience = false;
 let ambience = null;
+let wantIntro = false;
+let intro = null;
 const cache = new Map();
 const loops = new Map();
 
@@ -31,6 +33,7 @@ function boot() {
     meter.smoothingTimeConstant = 0.55;
     voice.connect(meter);
     bed = bus(0, master);
+    beat = bus(0, master);
     return true;
 }
 
@@ -45,23 +48,25 @@ function sample(url) {
     return cache.get(url);
 }
 
-async function start(url, { to = fx, volume = 1, rate = 1, loop = false } = {}) {
+async function start(url, { to = fx, volume = 1, rate = 1, loop = false, turn = null } = {}) {
     const buffer = await sample(url);
     const source = ctx.createBufferSource();
     const gain = ctx.createGain();
     source.buffer = buffer;
     source.loop = loop;
+    // Vuelta exacta dentro de la grabación: el relleno del MP3 queda fuera
+    if (turn) [source.loopStart, source.loopEnd] = turn;
     source.playbackRate.value = rate;
     gain.gain.value = volume;
     source.connect(gain).connect(to);
-    source.start();
+    source.start(0, turn?.[0] ?? 0);
     return { source, gain };
 }
 
 export function unlock() {
     if (!boot()) return;
     if (ctx.state === 'suspended') ctx.resume().catch(() => {});
-    if (wantAmbience) startAmbience();
+    mixBeds();
 }
 
 const ready = () => typeof window !== 'undefined' && enabled && ctx?.state === 'running';
@@ -136,7 +141,9 @@ export function hushVoice() {
 const hush = (on) => scene.gain.setTargetAtTime(on ? 0.4 : 1, ctx.currentTime, on ? 0.12 : 0.5);
 
 export function duck(on) {
-    if (ctx && wantAmbience) bed.gain.setTargetAtTime(on ? 0.12 : 0.42, ctx.currentTime, 0.25);
+    if (!ctx) return;
+    if (wantIntro) beat.gain.setTargetAtTime(on ? BEAT * 0.35 : BEAT, ctx.currentTime, 0.25);
+    else if (wantAmbience) bed.gain.setTargetAtTime(on ? 0.12 : BED, ctx.currentTime, 0.25);
 }
 
 // Alarmas y motores: suenan en bucle hasta que se paran. Repetir la llamada solo cambia el volumen
@@ -224,20 +231,51 @@ function startAmbience() {
         start('/audio/sfx/ambience.mp3', { to: bed, volume: 0.8, loop: true }),
         start('/audio/loopTerminator.mp3', { to: bed, volume: 0.32, loop: true })
     ])
-        .then(() => bed.gain.setTargetAtTime(0.42, ctx.currentTime, 1.6))
         .catch(() => {
             ambience = null;
         });
+}
+// Batería de la intro: 24 negras a 170 pulsos, con 0,2 s de margen (scripts/preparar-intro.py)
+const TURN = [0.2, 0.2 + (24 * 60) / 170];
+function startIntro() {
+    if (intro) return;
+    const mine = (intro = { node: null });
+    start('/audio/sfx/drums.mp3', { to: beat, loop: true, turn: TURN })
+        .then((node) => {
+            if (intro === mine) mine.node = node;
+            else node.source.stop();
+        })
+        .catch(() => {
+            if (intro === mine) intro = null;
+        });
+}
+// La batería suena hasta el panel; el ambiente espera a que termine
+const BED = 0.42;
+const BEAT = 0.5;
+function mixBeds() {
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const talking = speaking !== null;
+    if (wantIntro) startIntro();
+    else if (intro) {
+        intro.node?.source.stop(now + 2);
+        intro = null;
+    }
+    beat.gain.setTargetAtTime(wantIntro ? (talking ? BEAT * 0.35 : BEAT) : 0, now, wantIntro ? 0.05 : 0.35);
+    const on = wantAmbience && !wantIntro;
+    if (on) startAmbience();
+    bed.gain.setTargetAtTime(on ? (talking ? 0.12 : BED) : 0, now, on ? 1.6 : 0.4);
+}
+export function setIntro(on) {
+    if (wantIntro === on) return;
+    wantIntro = on;
+    mixBeds();
 }
 // Fondo en bajito, a partir del acceso al sistema
 export function setAmbience(on) {
     if (wantAmbience === on) return;
     wantAmbience = on;
-    if (!ctx) return;
-    if (on) {
-        startAmbience();
-        bed.gain.setTargetAtTime(0.42, ctx.currentTime, 1.6);
-    } else bed.gain.setTargetAtTime(0, ctx.currentTime, 0.4);
+    mixBeds();
 }
 
 export function setEnabled(on) {

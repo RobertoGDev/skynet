@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { useSession } from 'next-auth/react';
-import { play, setAmbience, setEnabled, stopLoop, unlock } from '../audio/engine';
+import { play, setAmbience, setEnabled, setIntro, stopLoop, unlock } from '../audio/engine';
 
 const KEY = 'skynet-sound';
 const AudioState = createContext(null);
@@ -46,6 +46,11 @@ export function AudioProvider({ children }) {
 
     useEffect(() => setEnabled(isPlaying), [isPlaying]);
     useEffect(() => setAmbience(status === 'authenticated' && path !== '/login'), [status, path]);
+    // La batería va de la portada al panel, que la corta él mismo; los créditos no la cambian
+    useEffect(() => {
+        if (path === '/' || path === '/login') setIntro(true);
+        else if (path !== '/dashboard' && path !== '/creditos') setIntro(false);
+    }, [path]);
     // Ninguna alarma sobrevive a un cambio de pantalla
     useEffect(() => () => stopLoop(), [path]);
 

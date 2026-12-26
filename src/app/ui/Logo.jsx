@@ -1,9 +1,10 @@
-// Emblema de Cyberdyne Systems: una C hexagonal abierta con el núcleo dentro
+// Emblema de Cyberdyne Systems en Terminator 2: pirámide en tres piezas, con la inferior derecha en hueco
 export default function Logo({ className }) {
     return (
-        <svg className={className} viewBox="0 0 64 64" fill="currentColor" aria-hidden="true">
-            <path d="M32 2 58 17v9.5l-9 5.2v-9.5L32 12.4 15 22.2v19.6l17 9.8 17-9.8v-2.6l9-5.2V47L32 62 6 47V17Z" />
-            <path d="m32 21 9.5 5.5v11L32 43l-9.5-5.5v-11Z" />
+        <svg className={className} viewBox="0 0 426 251" fill="currentColor" aria-hidden="true">
+            <path d="m213 0 74 87.5-74 63.5-74-63.5Z" />
+            <path d="m130 98 76 66v87H0Z" />
+            <path d="m295.6 105.5 116.1 138.5H227v-76.8Z" fillOpacity="0.28" stroke="currentColor" strokeWidth="9" />
         </svg>
     );
 }

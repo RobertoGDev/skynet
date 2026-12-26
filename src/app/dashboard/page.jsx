@@ -1,8 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
+import { setIntro } from '../audio/engine';
 import CombatModel from '../components/CombatModel';
 import CountdownClock from '../components/CountdownClock';
 import EventLog from '../components/EventLog';
@@ -66,6 +67,7 @@ export default function DashboardPage() {
     const { language, t } = useLanguage();
     const [ready, setReady] = useState(seen);
     const x = TEXT[language] ?? TEXT.es;
+    useEffect(() => setIntro(!ready), [ready]);
     const show = (value) => {
         remember(value);
         setReady(value);

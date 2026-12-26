@@ -63,14 +63,25 @@ export async function loadCustom(bust) {
         };
         const jaw = group(JAW, ['jaw']);
         const neck = new THREE.Vector3(0, 15.75, -0.02);
-        const head = group(neck, ['head', 'eyeL', 'eyeR']);
+        // Cada ojo gira sobre el centro de su esfera (la óptica está hundida por delante)
+        const looks = ['eyeL', 'eyeR'].map((name) => {
+            const ball = new THREE.Box3().setFromObject(model.getObjectByName(name));
+            const middle = ball.getCenter(new THREE.Vector3());
+            middle.z = ball.min.z + (ball.max.x - ball.min.x) / 2;
+            return group(middle, [name]);
+        });
+        const head = group(neck, ['head']);
+        looks.forEach((look) => {
+            look.position.sub(neck);
+            head.add(look);
+        });
         head.add(jaw);
         jaw.position.sub(neck);
         model.add(head);
         if (!bust) model.position.y = -0.91; // las plantas, en el suelo
         let eyes = null;
         head.traverse((o) => o.material?.name === 'optica' && (eyes = o.material));
-        return { custom: true, root: model, mixer: null, head, jaw, eyes };
+        return { custom: true, root: model, mixer: null, head, jaw, eyes, looks };
     }
     model.updateWorldMatrix(true, true);
     const box = new THREE.Box3().setFromObject(model);

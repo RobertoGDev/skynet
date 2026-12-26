@@ -69,7 +69,7 @@ export default function LoginPage() {
         if (woken.current) return;
         woken.current = true;
         unlock();
-        setTimeout(() => play('powerup', { volume: 0.6 }), 60);
+        setTimeout(() => play('whoosh', { volume: 0.7 }), 60);
     };
 
     const submit = async (e) => {

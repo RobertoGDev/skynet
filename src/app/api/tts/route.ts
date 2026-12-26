@@ -26,7 +26,7 @@ export async function POST(req: Request) {
         // El cliente envía 'female'; si la voz no está permitida se usa la voz por defecto
         const voice = ALLOWED_VOICES.includes(body?.voice) ? body.voice : 'default';
 
-        // Servicio local con Kokoro (tts-backend). Espera text, voice y mood como parámetros de consulta
+        // Servicio local con Piper (tts-backend). Espera text, voice y mood como parámetros de consulta
         const url = new URL(process.env.URL_TTS || 'http://localhost:8003/tts');
         url.searchParams.set('text', text);
         url.searchParams.set('voice', voice);
