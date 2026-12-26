@@ -21,6 +21,7 @@ const CATALOG = { stock: catalog(false), full: catalog(true) };
 const TEXT = {
     es: {
         title: 'Cadena de montaje', intro: 'Elige una unidad. Lee qué necesita cada hueco, coge el componente adecuado y cierra los anclajes cuando el cursor pase por la zona iluminada.',
+        soon: 'Planos clasificados', soonText: (n) => `Acceso denegado, humano. Skynet aún está forjando el ${n}: su montaje se desbloqueará en una próxima actualización.`,
         choose: 'Montar', plan: 'Plano', tray: 'Bandeja', integrity: 'Integridad', step: (a, b) => `Pieza ${a} de ${b}`,
         drag: 'Arrastra la pieza hasta el hueco iluminado. Fuera de ella giras la cámara; la rueda o dos dedos acercan.', place: 'Colocar', lock: 'Cerrar anclaje', locks: (a, b) => `Anclaje ${a} de ${b}`, lockHint: 'Pulsa cuando el cursor esté en la zona clara',
         missed: 'Anclaje fuera de sitio.', wrong: 'Componente incompatible.', bed: 'Cama de montaje con la unidad tumbada', other: 'Cambiar de unidad',
@@ -28,6 +29,7 @@ const TEXT = {
     },
     en: {
         title: 'Assembly line', intro: 'Choose a unit. Read what each socket needs, pick the right component and close the clamps when the cursor crosses the lit zone.',
+        soon: 'Classified blueprints', soonText: (n) => `Access denied, human. Skynet is still forging the ${n}: its assembly unlocks in a future update.`,
         choose: 'Build', plan: 'Blueprint', tray: 'Tray', integrity: 'Integrity', step: (a, b) => `Part ${a} of ${b}`,
         drag: 'Drag the part to the glowing socket. Drag elsewhere to turn the camera; wheel or two fingers to zoom.', place: 'Place', lock: 'Close clamp', locks: (a, b) => `Clamp ${a} of ${b}`, lockHint: 'Press when the cursor is in the bright zone',
         missed: 'Clamp out of place.', wrong: 'Incompatible component.', bed: 'Assembly bed with the unit lying down', other: 'Change unit',
@@ -253,6 +255,7 @@ export default function AssemblyPage() {
     const allowed = useGuard();
     const { language } = useLanguage();
     const [game, setGame] = useState(null); // { entry, run }
+    const [denied, setDenied] = useState(null); // unidad sin planos que se ha intentado montar
     const [full, setFull] = useState(false); // con el modelo importado hay más piezas que montar
     const x = TEXT[language] ?? TEXT.es;
     useEffect(() => {
@@ -263,6 +266,13 @@ export default function AssemblyPage() {
         };
     }, []);
     if (!allowed) return null;
+
+    const choose = (entry) => {
+        if (!entry.model.soon) return setGame({ entry, run: 0 });
+        setDenied(entry.model.id);
+        play('error', { volume: 0.7 });
+        if (language === 'es') say('denied');
+    };
 
     return (
         <div className={s.shell}>
@@ -277,12 +287,13 @@ export default function AssemblyPage() {
                     </div>
                     <ul>
                         {CATALOG[full ? 'full' : 'stock'].map((entry) => (
-                            <li key={entry.model.id}>
+                            <li key={entry.model.id} data-soon={entry.model.soon || undefined}>
                                 <h2>{entry.model.name}</h2>
                                 <p>{entry.model.about[language]}</p>
-                                <Btn tone={entry.model.id === 't800' ? 'primary' : undefined} onClick={() => setGame({ entry, run: 0 })}>
-                                    {x.choose} {entry.model.name}
+                                <Btn tone={entry.model.id === 't800' ? 'primary' : undefined} onClick={() => choose(entry)}>
+                                    {entry.model.soon ? x.soon : `${x.choose} ${entry.model.name}`}
                                 </Btn>
+                                {denied === entry.model.id ? <Alert>{x.soonText(entry.model.name.replace('-', '-\u2060'))}</Alert> : null}
                             </li>
                         ))}
                     </ul>

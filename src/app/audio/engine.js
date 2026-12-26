@@ -64,10 +64,13 @@ async function start(url, { to = fx, volume = 1, rate = 1, loop = false, turn = 
 }
 
 export function unlock() {
-    if (!boot()) return;
-    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    if (!boot()) return Promise.resolve();
+    const awake = ctx.state === 'suspended' ? ctx.resume().catch(() => {}) : Promise.resolve();
     mixBeds();
+    return awake;
 }
+// true cuando el navegador ya deja sonar: hubo un gesto desde que cargó la página
+export const isAwake = () => ctx?.state === 'running';
 
 const ready = () => typeof window !== 'undefined' && enabled && ctx?.state === 'running';
 

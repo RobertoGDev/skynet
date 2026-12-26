@@ -7,7 +7,8 @@
 .lobby li + li { padding-left: 1.5rem; border-left: 1px solid var(--line); }
 .lobby li h2 { font-size: 1.5rem; }
 .lobby li:first-child h2 { font-size: 2.75rem; line-height: 1; }
-.lobby li p { color: var(--dim); max-width: 34ch; margin-bottom: auto; }
+.lobby li h2 + p { color: var(--dim); max-width: 34ch; min-height: 3.2em; }
+.lobby li [role='alert'] { max-width: 34ch; }
 
 /* El taller cabe siempre en la pantalla; el plano se desplaza por dentro */
 .shell:has(.workshop) { height: 100dvh; }
@@ -39,6 +40,7 @@
 
 @media (max-width: 64rem) {
   .lobby ul { grid-template-columns: 1fr; }
+  .lobby li h2 + p { min-height: 0; }
   .lobby li, .lobby li + li { padding: 1.25rem 0; border-left: 0; border-bottom: 1px solid var(--line); }
 }
 /* Móvil: la cama ocupa la pantalla; arriba la integridad y abajo la bandeja o el anclaje */
@@ -54,3 +56,5 @@
   .dock { padding: 0.6rem 0.75rem max(0.6rem, env(safe-area-inset-bottom)); font-size: 0.875rem; } .track { height: 3rem; }
   .dock > p { flex: 1; }
 }
+/* Unidades cuyo montaje llegará más adelante */
+.lobby li[data-soon] :is(h2, h2 + p) { opacity: 0.55; }

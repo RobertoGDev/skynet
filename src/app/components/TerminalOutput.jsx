@@ -1,20 +1,44 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { duck, loop, play, say, startRaid, stopLoop, stopRaid } from '../audio/engine';
+import { duck, isAwake, loop, play, say, startRaid, stopLoop, stopRaid, unlock } from '../audio/engine';
+import { useAudio } from '../context/AudioContext';
 import { useLanguage } from '../context/LanguageContext';
 import { Btn } from '../ui/Kit';
 import Logo from '../ui/Logo';
 import s from './terminal.module.css';
 
 const TEXT = {
-    es: { title: 'Consola de arranque', skip: 'Saltar', count: 'Autonomía total', ready: 'Skynet está en línea', enter: 'Entrar en el sistema', failed: 'La secuencia de arranque no responde.' },
-    en: { title: 'Startup console', skip: 'Skip', count: 'Full autonomy', ready: 'Skynet is online', enter: 'Enter the system', failed: 'The startup sequence is not responding.' }
+    es: { title: 'Consola de arranque', skip: 'Saltar', start: 'Iniciar secuencia', count: 'Autonomía total', ready: 'Skynet está en línea', enter: 'Entrar en el sistema', failed: 'La secuencia de arranque no responde.' },
+    en: { title: 'Startup console', skip: 'Skip', start: 'Start sequence', count: 'Full autonomy', ready: 'Skynet is online', enter: 'Enter the system', failed: 'The startup sequence is not responding.' }
 };
 const MARK = /\[\[(\w+):(\w+)\]\]/g;
 const LOUD = { siren: 0.35, airraid: 0.4, nuclear: 0.55, explosion: 0.9, confirm: 0.4, tick: 0.5 };
 
+// Al volver de Google o recargar, el navegador calla la web hasta el primer gesto: se pide
+// aquí para que la secuencia no empiece muda. Con el sonido apagado no hace falta.
 export default function TerminalOutput({ onDone }) {
+    const { language } = useLanguage();
+    const { isPlaying } = useAudio();
+    const [started, setStarted] = useState(() => !isPlaying || isAwake());
+    const x = TEXT[language] ?? TEXT.es;
+    if (started) return <Sequence onDone={onDone} />;
+
+    const start = () => Promise.race([unlock(), new Promise((done) => setTimeout(done, 500))]).then(() => setStarted(true));
+    return (
+        <main className={s.screen}>
+            <div className={s.enter}>
+                <Logo className={s.mark} />
+                <h1>{x.title}</h1>
+                <Btn tone="primary" size="big" onClick={start} autoFocus>
+                    {x.start}
+                </Btn>
+            </div>
+        </main>
+    );
+}
+
+function Sequence({ onDone }) {
     const { language } = useLanguage();
     const x = TEXT[language] ?? TEXT.es;
     const [output, setOutput] = useState('');

@@ -71,11 +71,12 @@ const BASE = [
         options: [L('Pies articulados', 'Articulated feet'), L('Placas planas', 'Flat plates'), L('Orugas', 'Caterpillar tracks')], why: L('No se adaptan a un terreno irregular.', 'They cannot adapt to uneven ground.') }
 ];
 
-// Lo que cambia en cada modelo respecto al T-800
+// Lo que cambia en cada modelo respecto al T-800. `soon`: aún sin modelo 3D propio, no se puede
+// montar; al tenerlo basta con quitar la marca
 export const MODELS = [
     { id: 't800', name: 'T-800', color: '#9aa5a9', eye: '#ff0a02', speed: 1, about: L('Infiltrador estándar. El mejor para aprender.', 'Standard infiltrator. The best one to learn with.'), swap: {} },
     {
-        id: 't600', name: 'T-600', color: '#6f675a', eye: '#ff3a00', speed: 1.25, about: L('Más antiguo y pesado, con ametralladora en el brazo.', 'Older and heavier, with a minigun for an arm.'),
+        id: 't600', soon: true, name: 'T-600', color: '#6f675a', eye: '#ff3a00', speed: 1.25, about: L('Más antiguo y pesado, con ametralladora en el brazo.', 'Older and heavier, with a minigun for an arm.'),
         swap: {
             cpu: { need: L('Modelo antiguo: solo obedece órdenes, no aprende.', 'Old model: it only follows orders, it does not learn.'), options: [L('Procesador de órdenes serie 600', 'Series 600 command processor'), L('CPU de red neuronal', 'Neural net CPU'), L('Coprocesador gráfico', 'Graphics coprocessor')], why: L('El zócalo de la serie 600 no admite ese chip.', 'The series 600 socket does not take that chip.') },
             cell: { need: L('Consume mucho y se recarga en la base cada pocos días.', 'It draws a lot and recharges at base every few days.'), options: [L('Batería industrial', 'Industrial battery'), L('Célula de energía nuclear', 'Nuclear power cell'), L('Generador diésel', 'Diesel generator')], why: L('La serie 600 usa baterías recargables.', 'Series 600 units use rechargeable batteries.') },
@@ -84,7 +85,7 @@ export const MODELS = [
         }
     },
     {
-        id: 'tx', name: 'T-X', color: '#7f93a8', eye: '#4fb4ff', speed: 1.55, about: L('Cazadora de otras máquinas. Cierres muy rápidos.', 'Hunter of other machines. Very fast locks.'),
+        id: 'tx', soon: true, name: 'T-X', color: '#7f93a8', eye: '#4fb4ff', speed: 1.55, about: L('Cazadora de otras máquinas. Cierres muy rápidos.', 'Hunter of other machines. Very fast locks.'),
         swap: {
             eyes: { need: L('Analiza el ADN y controla otras máquinas a distancia.', 'Analyses DNA and controls other machines remotely.'), options: [L('Ópticas de análisis multiespectral', 'Multispectral analysis optics'), L('Sensores infrarrojos', 'Infrared sensors'), L('Lentes de luz visible', 'Visible-light lenses')], why: L('Solo ve calor: la T-X necesita todo el espectro.', 'It only sees heat: the T-X needs the full spectrum.') },
             cell: { need: L('Alimenta un cañón de plasma.', 'It feeds a plasma cannon.'), options: [L('Reactor de plasma', 'Plasma reactor'), L('Célula de energía nuclear', 'Nuclear power cell'), L('Batería de litio', 'Lithium battery')], why: L('No alcanza la potencia que pide el cañón.', 'It cannot deliver the power the cannon needs.') },

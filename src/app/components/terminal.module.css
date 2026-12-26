@@ -19,4 +19,4 @@
 .count p { font: 400 clamp(0.75rem, 2vw, 1.125rem) var(--display); }
 .enter { position: absolute; inset: 0; z-index: 5; display: grid; place-content: center; justify-items: center; gap: 2rem; padding: 1rem; background: rgb(0 0 0 / 0.6); backdrop-filter: blur(2px); text-align: center; }
 .mark { width: clamp(6rem, 18vmin, 11rem); color: var(--skynet-red); }
-.enter h2 { color: var(--skynet-red); text-shadow: 0 0 2.5rem rgb(from var(--skynet-red) r g b / 0.55); font-size: clamp(1.5rem, 5vw, 4rem); line-height: 1.1; }
+.enter :is(h1, h2) { color: var(--skynet-red); text-shadow: 0 0 2.5rem rgb(from var(--skynet-red) r g b / 0.55); font-size: clamp(1.5rem, 5vw, 4rem); line-height: 1.1; }
