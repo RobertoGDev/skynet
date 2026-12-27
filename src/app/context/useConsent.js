@@ -1,7 +1,7 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
-import { GA_ID, KEY, decode, encode, gaCookies, measurable } from '../../lib/consent.js';
+import { GA_ID, KEY, cookieDomains, decode, encode, gaCookies, measurable } from '../../lib/consent.js';
 
 const listeners = new Set();
 let memory;
@@ -27,8 +27,10 @@ export function startAnalytics() {
     };
     // Solo estadísticas: nada de publicidad ni de datos personales
     window.gtag('consent', 'default', { analytics_storage: 'granted', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' });
+    // Con `set` y antes de `js`: esta propiedad se configura sola e ignora lo que se pase en `config`
+    window.gtag('set', { allow_google_signals: false, allow_ad_personalization_signals: false, cookie_domain: location.hostname });
     window.gtag('js', new Date());
-    window.gtag('config', GA_ID, { allow_google_signals: false, allow_ad_personalization_signals: false, cookie_domain: location.hostname });
+    window.gtag('config', GA_ID);
     const script = document.createElement('script');
     script.async = true;
     script.src = `https://www.googletagmanager.com/gtag/js?id=${GA_ID}`;
@@ -38,7 +40,9 @@ export function startAnalytics() {
 function forget() {
     window[`ga-disable-${GA_ID}`] = true;
     gaCookies(document.cookie).forEach((name) => {
-        document.cookie = `${name}=; Max-Age=0; Path=/; Domain=${location.hostname}`;
+        cookieDomains(location.hostname).forEach((domain) => {
+            document.cookie = `${name}=; Max-Age=0; Path=/; Domain=${domain}`;
+        });
         document.cookie = `${name}=; Max-Age=0; Path=/`;
     });
 }

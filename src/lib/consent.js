@@ -22,5 +22,12 @@ export const gaCookies = (cookie) =>
         .map((c) => c.split('=')[0].trim())
         .filter((name) => name === '_ga' || name.startsWith('_ga_'));
 
+// El dominio y sus superiores: Google puede haber creado la cookie en cualquiera de ellos
+export const cookieDomains = (host) =>
+    host
+        .split('.')
+        .map((_, i, parts) => parts.slice(i).join('.'))
+        .slice(0, -1);
+
 // En el ordenador de desarrollo no se mide
 export const measurable = (host) => !/^(localhost|127\.|\[::1\])/.test(host);

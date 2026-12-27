@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { decode, encode, gaCookies, measurable } from '../src/lib/consent.js';
+import { cookieDomains, decode, encode, gaCookies, measurable } from '../src/lib/consent.js';
 
 const YEAR = 365 * 24 * 3600 * 1000;
 
@@ -19,4 +19,7 @@ test('en local no se mide', () => {
     assert.equal(measurable('localhost'), false);
     assert.equal(measurable('127.0.0.1'), false);
     assert.equal(measurable('skynet.robertog.dev'), true);
+});
+test('el borrado alcanza también el dominio superior', () => {
+    assert.deepEqual(cookieDomains('skynet.robertog.dev'), ['skynet.robertog.dev', 'robertog.dev']);
 });
