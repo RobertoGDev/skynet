@@ -47,8 +47,8 @@ export default function RootLayout({
                 <TimelineSkin />
                 <AuthProvider>
                     <LanguageProvider>
-                        <CookieNotice />
                         <AudioProvider>
+                            <CookieNotice />
                             <AIProvider>{children}</AIProvider>
                         </AudioProvider>
                     </LanguageProvider>

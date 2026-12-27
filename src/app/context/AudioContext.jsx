@@ -3,9 +3,12 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { useSession } from 'next-auth/react';
-import { play, setAmbience, setEnabled, setIntro, stopLoop, unlock } from '../audio/engine';
+import SoundGate from '../components/SoundGate';
+import { isAwake, play, setAmbience, setEnabled, setIntro, stopLoop, unlock } from '../audio/engine';
 
 const KEY = 'skynet-sound';
+const MUTED = 'skynet-sound-muted'; // eligió entrar sin sonido en esta pestaña
+const ENTRANCES = ['/', '/login'];
 const AudioState = createContext(null);
 
 function savedChoice() {
@@ -16,14 +19,40 @@ function savedChoice() {
     }
 }
 
+function mutedHere() {
+    try {
+        return sessionStorage.getItem(MUTED) === 'yes';
+    } catch {
+        return false;
+    }
+}
+
 export function AudioProvider({ children }) {
     // Solo se monta en el navegador (LanguageProvider espera al cliente)
     const [isPlaying, setIsPlaying] = useState(savedChoice);
     const { status } = useSession();
     const path = usePathname();
+    // En la entrada se pregunta por el sonido y no se monta la página hasta tener respuesta.
+    // Si el navegador ya deja sonar (se llega desde otra pantalla), no hace falta.
+    const [answered, setAnswered] = useState(mutedHere);
+    const asking = !answered && ENTRANCES.includes(path) && !isAwake();
+
+    const choose = (on) => {
+        try {
+            localStorage.setItem(KEY, on ? 'on' : 'off');
+            if (!on) sessionStorage.setItem(MUTED, 'yes');
+        } catch {
+            // Sin almacenamiento la elección dura lo que la pestaña
+        }
+        setEnabled(on);
+        unlock();
+        setIsPlaying(on);
+        setAnswered(true);
+    };
 
     // El primer gesto (por ejemplo, pulsar el campo del acceso) da permiso de sonido
     useEffect(() => {
+        if (asking) return;
         const gestures = ['pointerdown', 'pointerup', 'keydown'];
         gestures.forEach((g) => window.addEventListener(g, unlock, { capture: true, passive: true }));
         const click = (e) => {
@@ -42,15 +71,16 @@ export function AudioProvider({ children }) {
             window.removeEventListener('pointerdown', click);
             window.removeEventListener('pointerover', hover);
         };
-    }, []);
+    }, [asking]);
 
     useEffect(() => setEnabled(isPlaying), [isPlaying]);
     useEffect(() => setAmbience(status === 'authenticated' && path !== '/login'), [status, path]);
     // La batería va de la portada al panel, que la corta él mismo; los créditos no la cambian
     useEffect(() => {
+        if (asking) return;
         if (path === '/' || path === '/login') setIntro(true);
         else if (path !== '/dashboard' && path !== '/creditos') setIntro(false);
-    }, [path]);
+    }, [path, asking]);
     // Ninguna alarma sobrevive a un cambio de pantalla
     useEffect(() => () => stopLoop(), [path]);
 
@@ -68,7 +98,7 @@ export function AudioProvider({ children }) {
         }),
         [isPlaying]
     );
-    return <AudioState.Provider value={value}>{children}</AudioState.Provider>;
+    return <AudioState.Provider value={value}>{asking ? <SoundGate onChoose={choose} /> : children}</AudioState.Provider>;
 }
 
 export function useAudio() {
