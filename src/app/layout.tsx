@@ -7,9 +7,17 @@ import TimelineSkin from './components/TimelineSkin';
 import 'leaflet/dist/leaflet.css';
 import './globals.css';
 
+const TITLE = 'Skynet Defense System';
+const ABOUT = 'Entra en Skynet: consola de arranque con voz, un T-800 en 3D, chat con la IA y juegos en tu navegador. Proyecto fan no oficial.';
+const COVER = { url: '/images/compartir.jpg', width: 1200, height: 630, alt: 'Busto metálico de un T-800 con los ojos rojos junto al título Skynet y la pregunta «¿Te atreves a entrar?»' };
+
 export const metadata: Metadata = {
-    title: 'Skynet Defense System',
-    description: 'Sistema de Defensa Global Skynet',
+    metadataBase: new URL('https://skynet.robertog.dev'),
+    title: TITLE,
+    description: ABOUT,
+    // Vista previa al compartir el enlace en LinkedIn, X, WhatsApp…
+    openGraph: { type: 'website', siteName: 'Skynet', locale: 'es_ES', url: '/', title: TITLE, description: ABOUT, images: [COVER] },
+    twitter: { card: 'summary_large_image', title: TITLE, description: ABOUT, images: [COVER] },
     icons: {
         icon: [
             { url: '/images/icon/favicon-16x16.png', sizes: '16x16', type: 'image/png' },
