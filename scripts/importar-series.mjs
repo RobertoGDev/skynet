@@ -122,7 +122,7 @@ if (folder && folder !== '-') {
         ['pelvis', cutThighs.outside, IRON, 26000],
         ['hipPistons', cutPistons.inside, ROD, 20000],
         ...limbs
-    ], { scale: 0.02885, lift: 13.25, credit: 'T-600 Terminator Salvation V2 (CGTrader)' });
+    ], { scale: 0.02885, lift: 13.25, credit: 'T-600 Terminator Salvation V2, de skynet-2029 (CGTrader)' });
 }
 
 /* ---------- T-X ---------- */
