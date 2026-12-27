@@ -130,7 +130,7 @@ export default function SkynetAIChat() {
     const fallbackToWebSpeechAPI = (text) =>
         new Promise((done) => {
             if (!('speechSynthesis' in window)) return done();
-            const utterance = new SpeechSynthesisUtterance(text.replace(/SKYNET/gi, 'escáinet'));
+            const utterance = new SpeechSynthesisUtterance(text.replace(/SKYNET/gi, 'escáinet').replace(/\bKyle\b/gi, 'Kail').replace(/\bReese\b/gi, 'Ríis'));
             utterance.lang = 'es-ES';
             const spanish = window.speechSynthesis.getVoices().find((v) => v.lang.replace('_', '-') === 'es-ES');
             if (spanish) utterance.voice = spanish;

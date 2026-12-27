@@ -1,6 +1,7 @@
 """Graba las frases fijas de Skynet con la voz del servicio TTS.
 
-Uso: python scripts/grabar-voces.py ../tts-backend public/audio/voice
+Uso: python scripts/grabar-voces.py ../tts-backend public/audio/voice [nombre ...]
+Sin nombres las graba todas.
 """
 import os
 import sys
@@ -37,7 +38,8 @@ LINES = {
     "enough": (5, "¡Se acabó! ¡He terminado contigo, humano! ¡Voy a por ti!"),
 }
 os.makedirs(out, exist_ok=True)
-for name, (mood, text) in LINES.items():
+for name in sys.argv[3:] or LINES:
+    mood, text = LINES[name]
     audio = tts.synthesize(text, mood)
     sf.write(f"{out}/{name}.mp3", audio, tts.SAMPLE_RATE, format="MP3", subtype="MPEG_LAYER_III")
     print(name, round(len(audio) / tts.SAMPLE_RATE, 1), end="  ")
