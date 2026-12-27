@@ -1,9 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { KINDS, SIGNS, THINGS, lineOf } from '../src/lib/vision/catalog.js';
+import { KINDS, SIGNS, THINGS, lineOf, spokenLines, voiceOf } from '../src/lib/vision/catalog.js';
 import { faceSign, handSign, handSigns } from '../src/lib/vision/gestures.js';
-import { readFileSync } from 'node:fs';
-import { listed } from '../src/lib/listed.js';
+import { existsSync, readFileSync } from 'node:fs';
 import { newThreat, step } from '../src/lib/vision/threat.js';
 
 // Mano sintética, palma a cámara y dedos hacia arriba. `up`: índice, medio, anular y meñique
@@ -113,9 +112,10 @@ test('catálogo completo en los dos idiomas', () => {
         assert.ok(lineOf(id, 9, 'es') && lineOf(id, 1, 'en'), id);
     }
 });
-test('acceso privado: solo nombres exactos y nadie sin lista', () => {
-    assert.ok(listed('ana, john.connor', 'john.connor'));
-    for (const [list, name] of [[undefined, 'john.connor'], ['', ''], ['', undefined], ['john.connor', undefined], ['john.connor', 'john'], ['john.connor', 'JOHN.CONNOR'], [',', '']]) assert.equal(listed(list, name), false);
+test('toda frase hablada tiene su grabación', () => {
+    for (const [file] of spokenLines()) assert.ok(existsSync(new URL(`../public/audio/voice/${file}.mp3`, import.meta.url)), file);
+    assert.equal(voiceOf('middle', 9), 'vision/middle-3');
+    assert.equal(voiceOf('wink', 1), null);
 });
 test('manos reales: puntos sacados de fotos con MediaPipe', () => {
     for (const [i, real] of JSON.parse(readFileSync(new URL('manos.json', import.meta.url))).entries()) assert.equal(handSign(real, real.aspect), real.sign, `foto ${i}`);

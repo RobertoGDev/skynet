@@ -47,6 +47,11 @@ export const lineOf = (id, count, language) => {
     const { lines } = SIGNS[id][language] ?? SIGNS[id].es;
     return lines[Math.min(count, lines.length) - 1];
 };
+// Frases que Skynet dice en voz alta, ya grabadas (scripts/frases-vision.mjs): [archivo, ánimo, texto]
+const SPOKEN = 10;
+export const voiceOf = (id, count) => (Math.abs(SIGNS[id].force) < SPOKEN ? null : `vision/${id}-${Math.min(count, SIGNS[id].es.lines.length)}`);
+export const spokenLines = () =>
+    Object.entries(SIGNS).flatMap(([id, { force, es }]) => es.lines.map((text, i) => [voiceOf(id, i + 1), force < 0 ? 1 : Math.min(5, (force < 28 ? 2 : 3) + i), text]).filter(([file]) => file));
 
 // Lo que reconoce el detector (COCO): español, inglés, clase y comentario opcional
 const thing = (es, kind = 'item', note) => ({ es, kind, note });

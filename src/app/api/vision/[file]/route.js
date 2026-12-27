@@ -2,7 +2,7 @@ import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
-import { invited } from '../../../../lib/private';
+import { getAuthUser } from '../../../../lib/apiGuard';
 
 // Motor de MediaPipe y sus modelos. Solo estos nombres, así que no hay rutas que escapar.
 const WASM = join('node_modules', '@mediapipe', 'tasks-vision', 'wasm');
@@ -17,7 +17,8 @@ const FILES = {
 export async function GET(request, { params }) {
     const { file } = await params;
     const found = Object.hasOwn(FILES, file) ? FILES[file] : null;
-    if (!found || !(await invited(process.env.SKYNET_VISION))) return new Response(null, { status: 404 });
+    if (!(await getAuthUser())) return new Response(null, { status: 401 });
+    if (!found) return new Response(null, { status: 404 });
     const [path, type = 'application/octet-stream'] = found;
     const full = join(/* turbopackIgnore: true */ process.cwd(), path);
     const info = await stat(full).catch(() => null);

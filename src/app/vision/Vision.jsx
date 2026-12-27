@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { SIGNS, THINGS, lineOf } from '../../lib/vision/catalog.js';
+import { SIGNS, THINGS, lineOf, voiceOf } from '../../lib/vision/catalog.js';
 import { newThreat, step } from '../../lib/vision/threat.js';
 import { hushVoice, loop, play, speak, stopLoop, tone, unlock } from '../audio/engine';
 import { useAudio } from '../context/AudioContext';
@@ -13,7 +13,6 @@ import { TEXT } from './text';
 import s from './vision.module.css';
 
 const FAILS = { NotAllowedError: 'denied', SecurityError: 'denied', NotFoundError: 'missing', OverconstrainedError: 'missing', NotReadableError: 'busy', AbortError: 'busy' };
-const MOOD = { calm: 1, watch: 2, hostile: 4, terminate: 5 };
 const GUIDE = Object.entries(SIGNS).filter(([, rule]) => rule.force !== 0);
 const rank = (force) => (force > 0 ? 100 + force : -force);
 const stop = (stream) => stream?.getTracks().forEach((track) => track.stop());
@@ -24,14 +23,13 @@ const askCamera = (facing) => navigator.mediaDevices.getUserMedia({ audio: false
 function createVoice(language) {
     let busy = false, next = 0, live = true;
     return {
-        async tell(text, level, urgent) {
-            if (language !== 'es' || busy || (!urgent && performance.now() < next)) return;
+        async tell(file, urgent) {
+            if (!file || language !== 'es' || busy || (!urgent && performance.now() < next)) return;
             busy = true;
             try {
-                const res = await fetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, voice: 'female', mood: MOOD[level] }) });
-                if (res.ok && live) await speak(`/api/audio/${(await res.json()).file}`);
+                if (live) await speak(`/audio/voice/${file}.mp3`);
             } catch {
-                // Sin servicio de voz queda el texto en pantalla
+                // Sin la grabación queda el texto en pantalla
             } finally {
                 busy = false;
                 next = performance.now() + 5000;
@@ -166,7 +164,7 @@ export default function Vision() {
                 tone(660, { time: 0.09 });
                 tone(990, { time: 0.14, delay: 0.1 });
             }
-            if (Math.abs(force) >= 10) voice.tell(text, level, big);
+            voice.tell(voiceOf(id, count), big);
         };
 
         const draw = (now) => {

@@ -1,16 +1,18 @@
-import { notFound } from 'next/navigation';
-import { invited } from '../../lib/private';
+import { redirect } from 'next/navigation';
+import { getAuthUser } from '../../lib/apiGuard';
 import Vision from './Vision';
 
 export const dynamic = 'force-dynamic';
 
+// Solo se puede conectar con esta web y con las estadísticas, que se cargan si se aceptan.
+// Así la imagen no sale del dispositivo y se cortan las métricas que MediaPipe envía a Google.
+const POLICY = "connect-src 'self' data: blob: https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com";
+
 export default async function VisionPage() {
-    if (!(await invited(process.env.SKYNET_VISION))) notFound();
+    if (!(await getAuthUser())) redirect('/login');
     return (
         <>
-            {/* La imagen no sale del dispositivo: corta también las métricas que MediaPipe envía a Google */}
-            <meta httpEquiv="Content-Security-Policy" content="connect-src 'self' data: blob:" />
-            <meta name="robots" content="noindex, nofollow" />
+            <meta httpEquiv="Content-Security-Policy" content={POLICY} />
             <Vision />
         </>
     );

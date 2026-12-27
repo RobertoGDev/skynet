@@ -13,12 +13,12 @@ import s from './hud.module.css';
 
 const TEXT = {
     es: {
-        nav: { '/dashboard': 'Control', '/war': 'Guerra Futura', '/assembly': 'Montaje', '/hack': 'Intrusión', '/rescue': 'Kyle Reese' },
+        nav: { '/dashboard': 'Control', '/vision': 'Visión T-800', '/war': 'Guerra Futura', '/assembly': 'Montaje', '/hack': 'Intrusión', '/rescue': 'Kyle Reese' },
         menu: 'Secciones', more: 'Menú', operator: 'Operador', rank: 'Rango', alert: 'Alerta', clock: 'Hora del sistema',
         on: 'Sonido activo', off: 'Sin sonido', exit: 'Salir', timeline: 'Línea temporal', language: 'Idioma'
     },
     en: {
-        nav: { '/dashboard': 'Control', '/war': 'Future War', '/assembly': 'Assembly', '/hack': 'Intrusion', '/rescue': 'Kyle Reese' },
+        nav: { '/dashboard': 'Control', '/vision': 'T-800 vision', '/war': 'Future War', '/assembly': 'Assembly', '/hack': 'Intrusion', '/rescue': 'Kyle Reese' },
         menu: 'Sections', more: 'Menu', operator: 'Operator', rank: 'Rank', alert: 'Alert', clock: 'System time',
         on: 'Sound on', off: 'Sound off', exit: 'Log out', timeline: 'Timeline', language: 'Language'
     }
@@ -124,11 +124,15 @@ export default function Hud({ alert = 3, playing = false, children }) {
             </div>
             <div className={s.bar}>
                 <nav className={s.nav} aria-label={x.menu}>
-                    {Object.entries(x.nav).map(([href, name]) => (
-                        <Link key={href} href={href} aria-current={path === href ? 'page' : undefined}>
-                            {name}
-                        </Link>
-                    ))}
+                    {Object.entries(x.nav).map(([href, name]) => {
+                        // La visión limita sus conexiones: necesita cargarse como página nueva
+                        const Anchor = href === '/vision' ? 'a' : Link;
+                        return (
+                            <Anchor key={href} href={href} aria-current={path === href ? 'page' : undefined}>
+                                {name}
+                            </Anchor>
+                        );
+                    })}
                 </nav>
                 <div className={s.tools}>
                     {children}

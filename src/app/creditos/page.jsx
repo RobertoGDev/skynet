@@ -8,6 +8,7 @@ import s from './creditos.module.css';
 const BY3 = ['CC BY 3.0', 'https://creativecommons.org/licenses/by/3.0/'];
 const BY4 = ['CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/'];
 const OFL = ['SIL OFL 1.1', 'https://openfontlicense.org'];
+const APACHE = ['Apache 2.0', 'https://www.apache.org/licenses/LICENSE-2.0'];
 const ODBL = ['ODbL', 'https://www.openstreetmap.org/copyright'];
 
 // [apartado, obra, enlace, autoría, licencia, cambios]; los textos van en [es, en]
@@ -16,6 +17,7 @@ const CREDITS = [
     [['Poblaciones', 'Towns'], 'GeoNames', 'https://www.geonames.org', 'GeoNames', BY4, ['Selección de lugares cercanos a la ubicación elegida.', 'Selection of places near the chosen location.']],
     [['Mapa táctico', 'Tactical map'], 'OpenStreetMap', 'https://www.openstreetmap.org', ['Colaboradores de OpenStreetMap', 'OpenStreetMap contributors'], ODBL, ['Colores modificados.', 'Altered colours.']],
     [['Globo de Guerra Futura', 'Future War globe'], 'Natural Earth', 'https://www.naturalearthdata.com', 'Natural Earth', [['Dominio público', 'Public domain']]],
+    [['Visión T-800', 'T-800 vision'], 'MediaPipe', 'https://ai.google.dev/edge/mediapipe', 'Google', APACHE, ['Reconocimiento de caras, manos y objetos, en el dispositivo.', 'Face, hand and object recognition, on the device.']],
     [['Modelo del T-800', 'T-800 model'], 'T-800 Endoskeleton in Parts', 'https://www.cgtrader.com', 'eldrdpre (CGTrader)', null, ['Materiales metálicos y montaje adaptados.', 'Metal materials and assembly adapted.']],
     [['Modelo del T-600', 'T-600 model'], 'T-600 Terminator Salvation V2', 'https://www.cgtrader.com/designers/skynet-2029', 'skynet-2029 (CGTrader)', null, ['Cortado en piezas, aligerado y con materiales metálicos.', 'Cut into parts, simplified and given metal materials.']],
     [['Modelo de la T-X', 'T-X model'], 'T-X Terminatrix Endoskeleton', 'https://www.printables.com/model/1974346', 'Model Magic (Printables)', [['Dominio público', 'Public domain']], ['Cortado en piezas, aligerado y con materiales metálicos.', 'Cut into parts, simplified and given metal materials.']],

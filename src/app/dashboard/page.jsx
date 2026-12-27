@@ -7,6 +7,7 @@ import { setIntro } from '../audio/engine';
 import CombatModel from '../components/CombatModel';
 import CountdownClock from '../components/CountdownClock';
 import EventLog from '../components/EventLog';
+import News from '../components/News';
 import GlobalThreatMap, { Situation } from '../components/GlobalThreatMap';
 import SkynetAIChat from '../components/SkynetAIChat';
 import SurveillanceGrid from '../components/SurveillanceGrid';
@@ -27,6 +28,7 @@ const MISSIONS = [['/war', 'gun'], ['/assembly', 'build'], ['/hack', 'keys'], ['
 const TEXT = {
     es: {
         replay: 'Terminal',
+        vision: ['Visión T-800', 'Tu cámara, vista por un Terminator. Haz un gesto y descubre si Skynet te perdona.'],
         missions: [
             ['Guerra Futura', 'Dirige a las máquinas sector a sector hasta acabar con la resistencia.'],
             ['Montar un Terminator', 'Ensambla la unidad pieza a pieza, del procesador a los pies.'],
@@ -36,6 +38,7 @@ const TEXT = {
     },
     en: {
         replay: 'Terminal',
+        vision: ['T-800 vision', 'Your camera, seen by a Terminator. Make a gesture and find out whether Skynet spares you.'],
         missions: [
             ['Future War', 'Lead the machines sector by sector until the resistance falls.'],
             ['Build a Terminator', 'Assemble the unit part by part, from processor to feet.'],
@@ -83,8 +86,15 @@ export default function DashboardPage() {
                     {x.replay}
                 </Btn>
             </Hud>
+            <News />
             <main className={s.page}>
                 <nav className={s.missions} aria-label={language === 'en' ? 'Simulations' : 'Simulaciones'}>
+                    {/* Carga completa: la visión limita sus conexiones y necesita una página nueva */}
+                    <a href="/vision" className={s.featured}>
+                        <Mini kind="head" model="T-800" />
+                        <strong>{x.vision[0]}</strong>
+                        <span>{x.vision[1]}</span>
+                    </a>
                     {MISSIONS.map(([href, icon], i) => (
                         <Link key={href} href={href}>
                             <Mini kind={icon} />

@@ -19,6 +19,7 @@
 .missions strong { grid-area: title; min-height: 2.5em; display: flex; align-items: center; font: 400 0.9375rem/1.25 var(--display); }
 .missions span { grid-area: text; color: var(--dim); max-width: 34ch; }
 .missions a:hover span { color: var(--ink); }
+.missions .featured { grid-column: 1 / -1; grid-template-rows: 1fr 1fr; } .featured strong { min-height: 0; align-self: end; } .missions .featured span { max-width: none; }
 .missions canvas { position: relative; grid-area: icon; width: 6rem; height: 6rem; }
 
 .video { position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: #000; }
