@@ -5,6 +5,7 @@
   "scripts": {
     "models": "node scripts/build-models.mjs",
     "terminator": "node --max-old-space-size=6000 scripts/importar-terminator.mjs",
+    "series": "node --max-old-space-size=5000 scripts/importar-series.mjs",
     "dev": "next dev --turbopack",
     "build": "next build",
     "start": "next start",

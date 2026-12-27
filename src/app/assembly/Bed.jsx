@@ -172,7 +172,7 @@ export default function Bed({ ref, field, model, steps, index, held, onPlace, fi
         const eye = new THREE.Vector3(10, 26, 14), look = focus.center.clone(), goal = new THREE.Vector3();
         const offset = new THREE.Vector3(), wish = new THREE.Vector3();
         const ghost = hologram('#5bc0d0', 0.42), socket = hologram('#7fe0ff', 1);
-        const solid = new THREE.MeshStandardMaterial({ color: model.color, metalness: 1, roughness: model.id === 't600' ? 0.5 : 0.27 });
+        const solid = new THREE.MeshStandardMaterial({ color: model.color ?? '#6d777b', metalness: 1, roughness: 0.27 });
         const lift = new Glide(offset), sight = new Glide(eye), aim = new Glide(look), shift = new THREE.Vector3(), front3 = new THREE.Vector3(0, 7.9, -9);
         let raise = 0, letGo = 0, spread = '';
         const finish = new Map(); // acabado de cada malla; en userData se rompería al clonar
@@ -471,9 +471,13 @@ export default function Bed({ ref, field, model, steps, index, held, onPlace, fi
         api.current = handle;
 
         const names = steps.flatMap((s) => s.parts);
-        // Se monta con las piezas del usuario, si las ha importado; cada serie cambia el acabado
+        // Se monta con las piezas del usuario, si las ha importado
         loadEndo(names)
-            .then((loaded) => dressEndo(loaded, names).catch((error) => (console.error(error), loaded)))
+            .then((loaded) => dressEndo(loaded, names, model.id).catch((error) => {
+                if (model.own) throw error; // sin sus piezas no hay nada que montar
+                console.error(error);
+                return loaded;
+            }))
             .then((loaded) => {
                 if (!alive) return;
                 parts = loaded;
@@ -483,7 +487,6 @@ export default function Bed({ ref, field, model, steps, index, held, onPlace, fi
                         if (name.startsWith('eye') && (!kind || kind === 'optica')) mesh.material.emissive.set(model.eye);
                         else if (kind) {
                             mesh.material.side = THREE.DoubleSide;
-                            if (model.id !== 't800' && kind !== 'cable') mesh.material.color.set(model.color);
                         } else if (!['cpu', 'ram', 'cell'].includes(name)) {
                             mesh.material.dispose();
                             mesh.material = solid;

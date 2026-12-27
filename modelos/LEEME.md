@@ -9,6 +9,12 @@ algún archivo. Las piezas nuevas (brazos, tibias, manos, pies) hay que colocarl
 `scripts/importar-terminator.mjs`. El autor pide que se le cite; revisa la licencia en
 CGTrader antes de publicar la web.
 
+## T-600 y T-X
+
+    npm run series -- <carpeta con los STL del T-600> <STL del T-X>
+
+Crea `t600.glb` y `tx.glb`. Sin ellos, esas dos unidades salen bloqueadas en el Montaje.
+
 ## Otro modelo
 
 Copia aquí un modelo en formato GLB con el nombre `terminator.glb` y recarga la página.

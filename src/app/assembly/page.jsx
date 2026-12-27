@@ -235,7 +235,7 @@ function Workshop({ first, entry, x, language, onLeave, onAgain }) {
             {showEnd ? (
                 <Ending
                     won={!broken}
-                    title={broken ? x.lost : x.won(model.name)}
+                    title={broken ? x.lost : (model.ready?.[language] ?? x.won(model.name))}
                     actions={
                         <>
                             <Btn tone="primary" size="big" onClick={broken ? onAgain : onLeave}>
@@ -256,19 +256,20 @@ export default function AssemblyPage() {
     const { language } = useLanguage();
     const [game, setGame] = useState(null); // { entry, run }
     const [denied, setDenied] = useState(null); // unidad sin planos que se ha intentado montar
-    const [full, setFull] = useState(false); // con el modelo importado hay más piezas que montar
+    const [owned, setOwned] = useState(null); // unidades con piezas importadas; null mientras se consulta
     const x = TEXT[language] ?? TEXT.es;
     useEffect(() => {
         let alive = true;
-        hasOwnParts().then((yes) => alive && setFull(yes));
+        Promise.all(MODELS.map((model) => hasOwnParts(model.id))).then((found) => alive && setOwned(Object.fromEntries(MODELS.map((model, i) => [model.id, found[i]]))));
         return () => {
             alive = false;
         };
     }, []);
     if (!allowed) return null;
 
+    const locked = (model) => Boolean(model.own && owned && !owned[model.id]);
     const choose = (entry) => {
-        if (!entry.model.soon) return setGame({ entry, run: 0 });
+        if (!locked(entry.model)) return setGame({ entry, run: 0 });
         setDenied(entry.model.id);
         play('error', { volume: 0.7 });
         if (language === 'es') say('denied');
@@ -286,12 +287,12 @@ export default function AssemblyPage() {
                         <p>{x.intro}</p>
                     </div>
                     <ul>
-                        {CATALOG[full ? 'full' : 'stock'].map((entry) => (
-                            <li key={entry.model.id} data-soon={entry.model.soon || undefined}>
+                        {CATALOG[owned?.t800 ? 'full' : 'stock'].map((entry) => (
+                            <li key={entry.model.id} data-soon={locked(entry.model) || undefined}>
                                 <h2>{entry.model.name}</h2>
                                 <p>{entry.model.about[language]}</p>
-                                <Btn tone={entry.model.id === 't800' ? 'primary' : undefined} onClick={() => choose(entry)}>
-                                    {entry.model.soon ? x.soon : `${x.choose} ${entry.model.name}`}
+                                <Btn tone={entry.model.id === 't800' ? 'primary' : undefined} disabled={!owned} onClick={() => choose(entry)}>
+                                    {locked(entry.model) ? x.soon : `${x.choose} ${entry.model.name}`}
                                 </Btn>
                                 {denied === entry.model.id ? <Alert>{x.soonText(entry.model.name.replace('-', '-\u2060'))}</Alert> : null}
                             </li>

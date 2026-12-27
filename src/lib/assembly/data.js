@@ -35,6 +35,8 @@ const BASE = [
         options: [L('Cervicales con pistones', 'Piston-driven vertebrae'), L('Tubo rígido', 'Rigid tube'), L('Muelle de suspensión', 'Suspension spring')], why: L('Con eso no podría seguir a un objetivo.', 'With that it could not track a target.') },
     { id: 'spine', stage: 'torso', parts: ['spine'], locks: 1, name: L('Columna', 'Spine'), need: L('Reparte la carga y lleva el cableado al cuerpo.', 'Spreads the load and carries wiring through the body.'),
         options: [L('Columna segmentada', 'Segmented spine'), L('Viga maciza', 'Solid beam'), L('Cadena de transmisión', 'Drive chain')], why: L('Tiene que doblarse sin cortar los cables.', 'It has to bend without cutting the cables.') },
+    { id: 'frame', stage: 'torso', series: ['t600', 'tx'], parts: ['frame'], locks: 2, name: L('Armazón', 'Torso frame'), need: L('Aloja la energía y sostiene los brazos con la espalda.', 'Houses the power source and carries the arms on its back.'),
+        options: [L('Armazón blindado', 'Armoured frame'), L('Jaula de aluminio', 'Aluminium cage'), L('Molde de resina', 'Resin mould')], why: L('Se abriría con el peso de los brazos.', 'It would split under the weight of the arms.') },
     { id: 'cell', stage: 'torso', parts: ['cell'], locks: 3, name: L('Fuente de energía', 'Power source'), need: L('Ha de funcionar 120 años sin recargar.', 'It has to run for 120 years without recharging.'),
         options: [L('Célula de energía nuclear', 'Nuclear power cell'), L('Batería de litio', 'Lithium battery'), L('Generador diésel', 'Diesel generator')], why: L('Se agotaría en horas, no en décadas.', 'It would run out in hours, not decades.') },
     { id: 'pump', stage: 'torso', parts: ['pump'], locks: 2, name: L('Sistema hidráulico', 'Hydraulics'), need: L('Da presión a todos los pistones a la vez.', 'Feeds pressure to every piston at once.'),
@@ -71,32 +73,37 @@ const BASE = [
         options: [L('Pies articulados', 'Articulated feet'), L('Placas planas', 'Flat plates'), L('Orugas', 'Caterpillar tracks')], why: L('No se adaptan a un terreno irregular.', 'They cannot adapt to uneven ground.') }
 ];
 
-// Lo que cambia en cada modelo respecto al T-800. `soon`: aún sin modelo 3D propio, no se puede
-// montar; al tenerlo basta con quitar la marca
+// Lo que cambia en cada modelo respecto al T-800. `own`: se monta con sus propias piezas, de
+// modelos/<id>.glb, y sin ese archivo queda bloqueado. `without`: pasos cuya pieza no existe en él
+const SHOULDERS = { parts: ['shoulderL', 'shoulderR'] };
 export const MODELS = [
     { id: 't800', name: 'T-800', color: '#9aa5a9', eye: '#ff0a02', speed: 1, about: L('Infiltrador estándar. El mejor para aprender.', 'Standard infiltrator. The best one to learn with.'), swap: {} },
     {
-        id: 't600', soon: true, name: 'T-600', color: '#6f675a', eye: '#ff3a00', speed: 1.25, about: L('Más antiguo y pesado, con ametralladora en el brazo.', 'Older and heavier, with a minigun for an arm.'),
+        id: 't600', own: true, name: 'T-600', eye: '#ff1602', speed: 1.25, about: L('Más antiguo, más alto y más pesado: fuerza bruta.', 'Older, taller and heavier: brute force.'), without: ['chestPistons'],
         swap: {
             cpu: { need: L('Modelo antiguo: solo obedece órdenes, no aprende.', 'Old model: it only follows orders, it does not learn.'), options: [L('Procesador de órdenes serie 600', 'Series 600 command processor'), L('CPU de red neuronal', 'Neural net CPU'), L('Coprocesador gráfico', 'Graphics coprocessor')], why: L('El zócalo de la serie 600 no admite ese chip.', 'The series 600 socket does not take that chip.') },
             cell: { need: L('Consume mucho y se recarga en la base cada pocos días.', 'It draws a lot and recharges at base every few days.'), options: [L('Batería industrial', 'Industrial battery'), L('Célula de energía nuclear', 'Nuclear power cell'), L('Generador diésel', 'Diesel generator')], why: L('La serie 600 usa baterías recargables.', 'Series 600 units use rechargeable batteries.') },
-            forearms: { parts: ['forearmL', 'minigun'], need: L('Barre calles enteras: el brazo derecho es un arma.', 'It sweeps whole streets: the right arm is a weapon.'), options: [L('Antebrazo y ametralladora rotativa', 'Forearm and rotary minigun'), L('Antebrazos de doble barra', 'Twin-rod forearms'), L('Antebrazo y cañón de plasma', 'Forearm and plasma cannon')], why: L('El plano del T-600 pide munición convencional.', 'The T-600 blueprint calls for conventional ammunition.') },
-            hands: { parts: ['handL'], name: L('Mano izquierda', 'Left hand') }
+            shoulders: SHOULDERS,
+            cables: { name: L('Cables del cuello', 'Neck cables'), need: L('Llevan la presión y las órdenes de la cabeza a la espalda.', 'They carry pressure and commands from the head to the back.'), why: L('Se partiría en cuanto la unidad gire la cabeza.', 'It would break as soon as the unit turns its head.') },
+            forearms: { need: L('Sostienen una ametralladora rotativa durante horas.', 'They hold a rotary minigun for hours.'), options: [L('Antebrazos de camisa blindada', 'Armour-sleeved forearms'), L('Antebrazos de barra única', 'Single-rod forearms'), L('Pinzas de grúa', 'Crane grabs')], why: L('El retroceso del arma los partiría.', 'The recoil of the gun would snap them.') }
         }
     },
     {
-        id: 'tx', soon: true, name: 'T-X', color: '#7f93a8', eye: '#4fb4ff', speed: 1.55, about: L('Cazadora de otras máquinas. Cierres muy rápidos.', 'Hunter of other machines. Very fast locks.'),
+        id: 'tx', own: true, name: 'T-X', ready: L('T-X operativa', 'T-X online'), eye: '#0096ff', speed: 1.55, about: L('Cazadora de otras máquinas. Cierres muy rápidos.', 'Hunter of other machines. Very fast locks.'), without: ['chestPistons', 'cables', 'waistPistons', 'hipPistons', 'knees'],
         swap: {
-            eyes: { need: L('Analiza el ADN y controla otras máquinas a distancia.', 'Analyses DNA and controls other machines remotely.'), options: [L('Ópticas de análisis multiespectral', 'Multispectral analysis optics'), L('Sensores infrarrojos', 'Infrared sensors'), L('Lentes de luz visible', 'Visible-light lenses')], why: L('Solo ve calor: la T-X necesita todo el espectro.', 'It only sees heat: the T-X needs the full spectrum.') },
+            eyes: { need: L('Analiza el ADN y controla otras máquinas a distancia.', 'Analyses DNA and controls other machines remotely.'), options: [L('Ópticas de análisis multiespectral', 'Multispectral analysis optics'), L('Sensores infrarrojos', 'Infrared sensors'), L('Lentes de luz visible', 'Visible-light lenses')], why: L('Solo ve una parte: la T-X necesita todo el espectro.', 'It only sees part of it: the T-X needs the full spectrum.') },
             cell: { need: L('Alimenta un cañón de plasma.', 'It feeds a plasma cannon.'), options: [L('Reactor de plasma', 'Plasma reactor'), L('Célula de energía nuclear', 'Nuclear power cell'), L('Batería de litio', 'Lithium battery')], why: L('No alcanza la potencia que pide el cañón.', 'It cannot deliver the power the cannon needs.') },
-            forearms: { parts: ['forearmL', 'plasma'], need: L('Destruye otros Terminators: necesita energía, no balas.', 'It destroys other Terminators: it needs energy, not bullets.'), options: [L('Antebrazo y cañón de plasma', 'Forearm and plasma cannon'), L('Antebrazo y ametralladora rotativa', 'Forearm and rotary minigun'), L('Antebrazos de doble barra', 'Twin-rod forearms')], why: L('Las balas rebotan en la hiperaleación.', 'Bullets bounce off hyperalloy.') },
-            hands: { parts: ['handL'], name: L('Mano izquierda', 'Left hand') }
+            shoulders: SHOULDERS,
+            forearms: { need: L('Esconden un cañón de plasma y cambian de forma para usarlo.', 'They hide a plasma cannon and change shape to use it.'), options: [L('Antebrazos transformables', 'Transforming forearms'), L('Antebrazo y ametralladora rotativa', 'Forearm and rotary minigun'), L('Antebrazos de doble barra', 'Twin-rod forearms')], why: L('Ahí dentro no cabe el cañón de plasma.', 'There is no room in there for the plasma cannon.') }
         }
     }
 ];
 
 // `full`: también los pasos cuyas piezas solo trae el modelo importado (cables, pistones, rodillas…)
-export const stepsOf = (model, full = false) => BASE.filter((step) => full || !step.extra).map((step) => ({ ...step, view: step.view ?? VIEWS[step.id] ?? FRONT, ...model.swap[step.id] }));
+export const stepsOf = (model, full = false) =>
+    BASE.filter((step) => (step.series ? step.series.includes(model.id) : full || model.own || !step.extra) && !model.without?.includes(step.id)).map((step) => ({
+        ...step, view: step.view ?? VIEWS[step.id] ?? FRONT, ...model.swap[step.id]
+    }));
 
 // Bandeja: índices barajados; el 0 es el componente correcto
 export function shuffle(count, random = Math.random) {

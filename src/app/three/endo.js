@@ -23,26 +23,26 @@ export async function fetchModel(url) {
 // Recorre las mallas de una pieza: puede ser una sola o un grupo con varios acabados
 export const each = (part, run) => part.traverse((o) => o.isMesh && run(o));
 
-export const hasOwnParts = () => fetch('/api/model?piezas=1', { method: 'HEAD' }).then((r) => r.status === 200, () => false);
+const partsUrl = (series) => `/api/model?piezas=${series}`;
+export const hasOwnParts = (series) => fetch(partsUrl(series), { method: 'HEAD' }).then((r) => r.status === 200, () => false);
 
-// Cambia las piezas de serie por las del usuario que existan (modelos/piezas.glb) y añade
-// las que solo tiene su modelo: cables, pistones, rodillas…
-export async function dressEndo(parts, names) {
-    const gltf = await fetchModel('/api/model?piezas=1');
+// Lo que no trae el modelo se reparte por sus huecos: chips en la sien, energía tras el peto
+const FIT = {
+    t800: { cpu: [[0.475, 17.44, 0.28], [0.3, 1, 1.1]], ram: [[0.475, 17.27, 0.28], [0.4, 0.9, 1.1]], cell: [[0, 13.55, 0.55], [0.7, 0.8, 0.62]], pump: [[0, 12.35, 0.5], [0.75, 0.8, 0.7]] },
+    t600: { cpu: [[0.55, 18.42, 0.2], [0.3, 1, 1.1]], ram: [[0.55, 18.24, 0.2], [0.4, 0.9, 1.1]], cell: [[0, 14.9, 0.15], [0.7, 0.8, 0.62]], pump: [[0, 13.6, 0.15], [0.75, 0.8, 0.7]] },
+    tx: { cpu: [[0.77, 16.84, 0.6], [0.3, 0.8, 0.8]], ram: [[0.77, 16.68, 0.6], [0.4, 0.7, 0.8]], cell: [[0.05, 13.75, 0.1], [0.6, 0.7, 0.5]], pump: [[0.05, 12.7, 0.1], [0.6, 0.6, 0.5]] }
+};
+// Cambia las piezas de serie por las del usuario que existan (modelos/piezas.glb, t600.glb,
+// tx.glb) y añade las que solo tiene su modelo: cables, pistones, rodillas…
+export async function dressEndo(parts, names, series) {
+    const gltf = await fetchModel(partsUrl(series));
     if (!gltf) return parts;
     gltf.scene.children.slice().forEach((part) => names.includes(part.name) && (parts[part.name] = part));
-    // Lo que no trae el modelo se reparte por sus huecos: chips en la sien, energía tras el peto
-    const fit = (name, position, scale) => {
+    Object.entries(FIT[series]).forEach(([name, [position, scale]]) => {
         if (!parts[name]) return;
         parts[name].position.set(...position);
         parts[name].scale.multiply(new THREE.Vector3(...scale));
-    };
-    fit('cpu', [0.475, 17.44, 0.28], [0.3, 1, 1.1]);
-    fit('ram', [0.475, 17.27, 0.28], [0.4, 0.9, 1.1]);
-    fit('cell', [0, 13.55, 0.55], [0.7, 0.8, 0.62]);
-    fit('pump', [0, 12.35, 0.5], [0.75, 0.8, 0.7]);
-    // Las armas del brazo derecho cuelgan del codo de este modelo
-    ['minigun', 'plasma'].forEach((name) => parts[name]?.position.add(new THREE.Vector3(0.45 * -Math.sign(parts[name].position.x || -1), -1.9, -0.45)));
+    });
     return parts;
 }
 
@@ -111,9 +111,7 @@ const LOOK = {
     eyeR: redEye,
     cpu: () => new THREE.MeshStandardMaterial({ color: '#16262b', metalness: 0.7, roughness: 0.35, emissive: '#1b7d92', emissiveIntensity: 0.35 }),
     ram: () => new THREE.MeshStandardMaterial({ color: '#12383f', metalness: 0.5, roughness: 0.4, emissive: '#5bc0d0', emissiveIntensity: 0.3 }),
-    cell: () => new THREE.MeshStandardMaterial({ color: '#5a6a70', metalness: 1, roughness: 0.25, emissive: '#3fb8d0', emissiveIntensity: 0.35 }),
-    plasma: () => steel('#6d777b'),
-    minigun: () => steel('#6d777b')
+    cell: () => new THREE.MeshStandardMaterial({ color: '#5a6a70', metalness: 1, roughness: 0.25, emissive: '#3fb8d0', emissiveIntensity: 0.35 })
 };
 
 // { nombre: Mesh } con material propio por pieza

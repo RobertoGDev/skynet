@@ -48,7 +48,7 @@
   .workshop { min-height: 0; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); grid-template-areas: 'plan' '.' 'foot'; gap: 0; padding: 0; }
   .field { grid-area: 2 / 1; }
   .plan { grid-area: plan; } .plan > div:first-child, .stages { display: none; }
-  .plan > div:last-child { grid-template-columns: minmax(5rem, 1fr) auto auto; align-items: center; gap: 0.5rem; padding: 0.4rem 0.6rem; clip-path: none; }
+  .plan > div:last-child { grid-template-columns: minmax(7.5rem, 1fr) auto minmax(0, auto); align-items: center; gap: 0.5rem; padding: 0.4rem 0.6rem; clip-path: none; }
   .tray, .dock { grid-area: foot; justify-self: stretch; width: auto; align-self: end; }
   .tray > div:first-child { display: none; } .tray > div:last-child { gap: 0.4rem; padding: 0.6rem 0.75rem max(0.6rem, env(safe-area-inset-bottom)); clip-path: none; }
   .tray h2:not([class]) { font-size: 1rem; } .tray p { font-size: 0.875rem; line-height: 1.4; } .options { gap: 0.35rem; }
