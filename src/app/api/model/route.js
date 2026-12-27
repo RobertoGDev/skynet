@@ -1,7 +1,9 @@
+import { createCipheriv, randomBytes } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
+import { HEAD as HEAD_SIZE, header } from '../../../lib/pack';
 import { getAuthUser } from '../../../lib/apiGuard';
 
 export const dynamic = 'force-dynamic';
@@ -30,9 +32,14 @@ export async function GET(request) {
     const found = await find(request);
     if (!found) return new Response(null, { status: 204 });
     const { file, info } = found;
-    const headers = { ETag: `"${info.size}-${Math.round(info.mtimeMs)}"`, 'Cache-Control': 'no-cache' };
+    const headers = { ETag: `"c1-${info.size}-${Math.round(info.mtimeMs)}"`, 'Cache-Control': 'no-cache' };
     if (request.headers.get('if-none-match') === headers.ETag) return new Response(null, { status: 304, headers });
-    return new Response(Readable.toWeb(createReadStream(file)), {
-        headers: { ...headers, 'Content-Type': 'model/gltf-binary', 'Content-Length': String(info.size) }
+    // Sale cifrado y se descifra al cargarlo (lib/pack.js)
+    const { head, key, counter } = header(randomBytes(HEAD_SIZE));
+    const cipher = createCipheriv('aes-256-ctr', key, counter);
+    const source = createReadStream(file).on('error', (error) => cipher.destroy(error));
+    cipher.push(head);
+    return new Response(Readable.toWeb(source.pipe(cipher).on('close', () => source.destroy())), {
+        headers: { ...headers, 'Content-Type': 'application/octet-stream', 'Content-Length': String(info.size + HEAD_SIZE) }
     });
 }

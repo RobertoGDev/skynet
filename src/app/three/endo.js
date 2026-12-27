@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { unpack } from '../../lib/pack.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 export const HEAD_Y = 16.95;
@@ -17,7 +18,7 @@ export async function fetchModel(url) {
     const response = await fetch(url);
     if (response.status === 204) return null;
     if (!response.ok) throw new Error(`Modelo: ${response.status}`);
-    return new GLTFLoader().parseAsync(await response.arrayBuffer(), '');
+    return new GLTFLoader().parseAsync(await unpack(await response.arrayBuffer()), '');
 }
 
 // Recorre las mallas de una pieza: puede ser una sola o un grupo con varios acabados
