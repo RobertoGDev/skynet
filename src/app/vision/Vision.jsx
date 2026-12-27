@@ -1,0 +1,331 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { SIGNS, THINGS, lineOf } from '../../lib/vision/catalog.js';
+import { newThreat, step } from '../../lib/vision/threat.js';
+import { hushVoice, loop, play, speak, stopLoop, tone, unlock } from '../audio/engine';
+import { useAudio } from '../context/AudioContext';
+import { useLanguage } from '../context/LanguageContext';
+import { Alert, Btn, Kicker, Panel } from '../ui/Kit';
+import { createFilm, viewOf } from './film';
+import { crc, createHud } from './hud';
+import { TEXT } from './text';
+import s from './vision.module.css';
+
+const FAILS = { NotAllowedError: 'denied', SecurityError: 'denied', NotFoundError: 'missing', OverconstrainedError: 'missing', NotReadableError: 'busy', AbortError: 'busy' };
+const MOOD = { calm: 1, watch: 2, hostile: 4, terminate: 5 };
+const GUIDE = Object.entries(SIGNS).filter(([, rule]) => rule.force !== 0);
+const rank = (force) => (force > 0 ? 100 + force : -force);
+const stop = (stream) => stream?.getTracks().forEach((track) => track.stop());
+
+const askCamera = (facing) => navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 720 } } });
+
+// Voz de Skynet para los gestos importantes. Una frase a la vez; solo en español, como el resto
+function createVoice(language) {
+    let busy = false, next = 0, live = true;
+    return {
+        async tell(text, level, urgent) {
+            if (language !== 'es' || busy || (!urgent && performance.now() < next)) return;
+            busy = true;
+            try {
+                const res = await fetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, voice: 'female', mood: MOOD[level] }) });
+                if (res.ok && live) await speak(`/api/audio/${(await res.json()).file}`);
+            } catch {
+                // Sin servicio de voz queda el texto en pantalla
+            } finally {
+                busy = false;
+                next = performance.now() + 5000;
+            }
+        },
+        close() {
+            live = false;
+            hushVoice();
+        }
+    };
+}
+
+function Guide({ x, language, onClose }) {
+    const dialog = useRef(null);
+    useEffect(() => dialog.current.showModal(), []);
+    const list = (bad) => (
+        <ul>
+            {GUIDE.filter(([, rule]) => rule.force > 0 === bad).map(([id, rule]) => (
+                <li key={id}>{(rule[language] ?? rule.es).name}</li>
+            ))}
+        </ul>
+    );
+    return (
+        <dialog ref={dialog} className={s.guide} aria-label={x.guide} onClose={onClose}>
+            <div className={s.bar}>
+                <Btn size="small" onClick={() => dialog.current.close()}>
+                    {x.close}
+                </Btn>
+            </div>
+            <div className={s.sides}>
+                <section>
+                    <h2>{x.peace}</h2>
+                    <p>{x.peaceNote}</p>
+                    {list(false)}
+                </section>
+                <section data-bad>
+                    <h2>{x.hostile}</h2>
+                    <p>{x.hostileNote}</p>
+                    {list(true)}
+                </section>
+            </div>
+        </dialog>
+    );
+}
+
+export default function Vision() {
+    const { language } = useLanguage();
+    const { isPlaying, toggleAudio } = useAudio();
+    const x = TEXT[language] ?? TEXT.es;
+    const [stream, setStream] = useState(null);
+    const [facing, setFacing] = useState('user');
+    const [phase, setPhase] = useState('idle'); // idle | camera | objects | faces | hands | live
+    const [error, setError] = useState(null);
+    const [many, setMany] = useState(false);
+    const [guide, setGuide] = useState(false);
+    const [spoken, setSpoken] = useState('');
+    const root = useRef(null), video = useRef(null), film = useRef(null), hud = useRef(null);
+    const tools = useRef(null), eyes = useRef(null), alive = useRef(true);
+
+    const open = useCallback(async (side) => {
+        setError(null);
+        setPhase((old) => (old === 'live' ? old : 'camera'));
+        try {
+            if (!navigator.mediaDevices?.getUserMedia) throw new DOMException('', 'NotFoundError');
+            const fresh = await askCamera(side);
+            if (!alive.current) return stop(fresh);
+            setFacing(side);
+            setStream(fresh);
+            const cameras = await navigator.mediaDevices.enumerateDevices();
+            setMany(cameras.filter((d) => d.kind === 'videoinput').length > 1);
+        } catch (problem) {
+            setPhase('idle');
+            return setError(FAILS[problem.name] ?? 'busy');
+        }
+        if (eyes.current) return;
+        try {
+            const { openEyes } = await import('./eyes');
+            const made = await openEyes((id) => alive.current && setPhase(id));
+            if (!alive.current) return made.close();
+            eyes.current = made;
+            setPhase('live');
+        } catch (problem) {
+            console.error('Visión:', problem);
+            setStream(null);
+            setPhase('idle');
+            setError('engine');
+        }
+    }, []);
+
+    // Al salir de la página se apaga la cámara y se libera el motor
+    useEffect(() => {
+        alive.current = true;
+        return () => {
+            alive.current = false;
+            eyes.current?.close();
+            eyes.current = null;
+        };
+    }, []);
+    useEffect(() => () => stop(stream), [stream]);
+
+    useEffect(() => {
+        if (!stream) return;
+        const source = video.current, picture = createFilm(film.current), screen = createHud(hud.current, language, x.hud), voice = createVoice(language);
+        const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const mirror = stream.getVideoTracks()[0].getSettings().facingMode !== 'environment' && facing === 'user';
+        const tiny = Object.assign(document.createElement('canvas'), { width: 32, height: 24 }), pen = tiny.getContext('2d', { willReadFrequently: true });
+        let raf = 0, frame = -1, last = performance.now(), free = 0, sampled = 0, slip = 0, sum = '00000000', dark = false, level = 'calm', notice = null, waiting = null, threat = newThreat(), lock = null, faces = 0;
+        let seen = { things: [], faces: [], hands: [], signs: [] };
+        source.srcObject = stream;
+        source.play().catch(() => {});
+        const lost = () => {
+            setStream(null);
+            setPhase('idle');
+            setError('lost');
+        };
+        const [track] = stream.getVideoTracks();
+        track.addEventListener('ended', lost);
+        // Que la pantalla del móvil no se apague; si no se puede, no pasa nada
+        const awake = () => document.hidden || navigator.wakeLock?.request('screen').then((held) => (lock = held), () => {});
+        awake();
+        document.addEventListener('visibilitychange', awake);
+
+        const react = ({ id, count, force }, now) => {
+            const text = lineOf(id, count, language), bad = force > 0, big = force >= 28;
+            notice = { text, rank: rank(force), at: now, until: now + 5200, menu: big, pick: id === 'middle' || id === 'war' ? (count > 2 ? 5 : 4) : count % 5 };
+            setSpoken(text);
+            if (bad) {
+                tone(880, { to: 220, time: 0.28, volume: 0.2, type: 'sawtooth' });
+                play(big ? 'error' : 'clamp', { volume: 0.7 });
+                slip = still ? 0 : big ? 1 : 0.5;
+            } else {
+                tone(660, { time: 0.09 });
+                tone(990, { time: 0.14, delay: 0.1 });
+            }
+            if (Math.abs(force) >= 10) voice.tell(text, level, big);
+        };
+
+        const draw = (now) => {
+            raf = requestAnimationFrame(draw);
+            const box = hud.current, w = box.clientWidth, h = box.clientHeight;
+            if (!w || source.readyState < 2 || !source.videoWidth) return;
+            const ms = Math.min(100, now - last), ratio = Math.min(devicePixelRatio, 2);
+            last = now;
+            if (box.width !== Math.round(w * ratio) || box.height !== Math.round(h * ratio)) {
+                Object.assign(box, { width: Math.round(w * ratio), height: Math.round(h * ratio) });
+                Object.assign(film.current, { width: w, height: h });
+            }
+            const view = viewOf(w, h, source.videoWidth, source.videoHeight);
+            let fresh = false;
+            // Se descansa en proporción a lo que tarda cada análisis, para que la imagen siga fluida
+            if (eyes.current && source.currentTime !== frame && now >= free) {
+                frame = source.currentTime;
+                const from = performance.now();
+                seen = eyes.current.look(source, now);
+                fresh = true;
+                free = performance.now() + (performance.now() - from) * 0.5;
+            }
+            if (now - sampled > 400) {
+                sampled = now;
+                pen.drawImage(source, 0, 0, 32, 24);
+                const { data } = pen.getImageData(0, 0, 32, 24);
+                sum = crc(data);
+                let light = 0, top = 0;
+                for (let i = 0; i < data.length; i += 4) {
+                    light += data[i + 1];
+                    top = Math.max(top, data[i + 1]);
+                }
+                dark = light / (data.length / 4) < 16 && top < 70;
+                if (eyes.current) tone(1400 + Math.random() * 1500, { time: 0.02, volume: 0.02 });
+            }
+            if (eyes.current) {
+                const main = seen.faces.reduce((a, f) => (!a || f.box.w > a.box.w ? f : a), null);
+                const ids = [...seen.signs.map((sign) => sign.id), main?.sign, dark && 'covered', seen.things.some((t) => THINGS[t.label]?.kind === 'weapon' && t.score > 0.5) && 'weapon', seen.things.some((t) => t.label === 'dog') && 'dog'].filter(Boolean);
+                const result = step(threat, ids, now, ms);
+                threat = result.state;
+                if (result.level !== level) {
+                    level = result.level;
+                    if (level === 'terminate') loop('siren', 0.22);
+                    else stopLoop('siren', 0.6);
+                }
+                // Si coinciden varios, manda el más hostil y, entre amables, el más marcado
+                const [strongest] = result.events.toSorted((a, b) => rank(b.force) - rank(a.force));
+                if (strongest && (!waiting || rank(strongest.force) >= rank(waiting.force))) waiting = { ...strongest, at: now };
+                // Un gesto menor espera a que se lea la respuesta a uno importante, pero no se pierde
+                if (waiting && (!notice || now - notice.at > 1800 || rank(waiting.force) >= notice.rank)) {
+                    react(waiting, now);
+                    waiting = null;
+                }
+                if (seen.faces.length > faces) {
+                    tone(300, { to: 1500, time: 0.16, volume: 0.1, type: 'triangle' });
+                    play('servo', { volume: 0.35, rate: 1.4 });
+                }
+                faces = seen.faces.length;
+            }
+            if (notice && now > notice.until) notice = null;
+            slip = Math.max(0, slip - ms / 600);
+            const g = box.getContext('2d');
+            g.setTransform(ratio, 0, 0, ratio, 0, 0);
+            picture?.draw(source, view, { mirror, time: still ? 0 : now / 1000, heat: threat.anger / 100, slip });
+            const named = screen.draw({ view, mirror, now, seen, fresh, threat, level, notice, sum, still, floor: tools.current.offsetHeight });
+            if (named.length) {
+                tone(1800, { time: 0.04, volume: 0.07 });
+                tone(2400, { time: 0.05, volume: 0.07, delay: 0.06 });
+            }
+        };
+        raf = requestAnimationFrame(draw);
+        return () => {
+            cancelAnimationFrame(raf);
+            track.removeEventListener('ended', lost);
+            document.removeEventListener('visibilitychange', awake);
+            lock?.release().catch(() => {});
+            voice.close();
+            stopLoop('siren');
+            picture?.close();
+            source.srcObject = null;
+        };
+    }, [stream, facing, language, x]);
+
+    const start = () => {
+        unlock();
+        play('powerup', { volume: 0.7 });
+        open(facing);
+    };
+    const flip = () => {
+        // Algunos móviles no abren una cámara hasta soltar la otra
+        stop(stream);
+        open(facing === 'user' ? 'environment' : 'user');
+    };
+    const full = () => (document.fullscreenElement ? document.exitFullscreen() : root.current.requestFullscreen()).catch(() => {});
+
+    if (!stream) {
+        const waiting = phase !== 'idle';
+        return (
+            <main className={s.gate}>
+                <Panel title={x.secret} className={s.card}>
+                    <h1>{x.title}</h1>
+                    <p>{x.intro}</p>
+                    <p className={s.privacy}>{x.privacy}</p>
+                    <div className={s.error}>{error ? <Alert>{x.errors[error]}</Alert> : null}</div>
+                    <p role="status" className={s.status}>
+                        {waiting ? x.steps.camera : ''}
+                    </p>
+                    <div className={s.row}>
+                        <Btn tone="primary" size="big" disabled={waiting} onClick={start}>
+                            {error ? x.retry : x.start}
+                        </Btn>
+                        <Btn onClick={() => setGuide(true)}>{x.guide}</Btn>
+                        {/* Carga completa: la política de conexiones de esta página no debe seguir en las demás */}
+                        <a className={s.back} href="/dashboard">
+                            {x.back}
+                        </a>
+                    </div>
+                </Panel>
+                {guide ? <Guide x={x} language={language} onClose={() => setGuide(false)} /> : null}
+            </main>
+        );
+    }
+    return (
+        <main ref={root} className={s.stage}>
+            <h1 className={s.unseen}>{x.title}</h1>
+            <video ref={video} className={s.source} playsInline muted aria-hidden="true" tabIndex={-1} />
+            <canvas key={`film-${stream.id}`} ref={film} className={s.film} aria-hidden="true" />
+            <canvas ref={hud} className={s.film} role="img" aria-label={x.screen} />
+            <p className={s.unseen} role="status">
+                {spoken}
+            </p>
+            {phase === 'live' ? null : (
+                <div className={s.loading} role="status">
+                    <Kicker>{x.steps[phase] ?? x.steps.camera}</Kicker>
+                </div>
+            )}
+            <div ref={tools} className={s.tools}>
+                <Btn size="small" onClick={() => setGuide(true)}>
+                    {x.guide}
+                </Btn>
+                {many ? (
+                    <Btn size="small" onClick={flip}>
+                        {x.flip}
+                    </Btn>
+                ) : null}
+                <Btn size="small" aria-pressed={isPlaying} onClick={toggleAudio}>
+                    {isPlaying ? x.on : x.off}
+                </Btn>
+                {document.fullscreenEnabled ? (
+                    <Btn size="small" className={s.wide} onClick={full}>
+                        {x.full}
+                    </Btn>
+                ) : null}
+                {/* Carga completa: la política de conexiones de esta página no debe seguir en las demás */}
+                <Btn size="small" href="/dashboard" reload>
+                    {x.exit}
+                </Btn>
+            </div>
+            {guide ? <Guide x={x} language={language} onClose={() => setGuide(false)} /> : null}
+        </main>
+    );
+}

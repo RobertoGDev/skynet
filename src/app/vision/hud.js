@@ -1,0 +1,214 @@
+import { KINDS, SIGNS, THINGS, nameOf } from '../../lib/vision/catalog.js';
+import { LEVELS } from '../../lib/vision/threat.js';
+import { place } from './film';
+
+const INK = '#ffe9e4', HOT = '#ff5a45', DIM = 'rgb(255 176 160 / 0.8)', BACK = 'rgb(18 0 0 / 0.62)';
+const TIPS = [[0, 1, 2, 3, 4], [0, 5, 6, 7, 8], [5, 9, 10, 11, 12], [9, 13, 14, 15, 16], [13, 17, 18, 19, 20], [0, 17]];
+const OPS = ['LDA', 'STA', 'JSR', 'CMP', 'BNE', 'ADC', 'ROL', 'EOR', 'BEQ', 'TAX', 'PHA', 'RTS'];
+const hex = (n, size) => (n >>> 0).toString(16).toUpperCase().padStart(size, '0').slice(-size);
+
+// Suma de control real (CRC-32) de una miniatura de la imagen
+export function crc(bytes) {
+    let c = -1;
+    for (let i = 0; i < bytes.length; i += 4) {
+        c ^= bytes[i];
+        for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1));
+    }
+    return hex(~c, 8);
+}
+
+// Distancia por el ancho de la cara: unos 15 cm vistos con una cámara de 60 grados
+const metres = (face) => 0.15 / (2 * Math.tan(Math.PI / 6) * Math.max(face.box.w, 0.01));
+
+export function createHud(canvas, language, x) {
+    const g = canvas.getContext('2d');
+    const tracks = new Map(); // objetos seguidos: suaviza el recuadro y recuerda desde cuándo se ven
+    let serial = 0, feed = [], fed = 0;
+    const number = new Intl.NumberFormat(language, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+    const font = (px, bold) => (g.font = `${bold ? 700 : 500} ${px}px Saira, sans-serif`);
+    const write = (text, px, x0, y0, { color = INK, align = 'left', bold, back } = {}) => {
+        font(px, bold);
+        g.textAlign = align;
+        if (back) {
+            const wide = g.measureText(text).width, left = align === 'right' ? x0 - wide : align === 'center' ? x0 - wide / 2 : x0;
+            g.fillStyle = back;
+            g.fillRect(left - px * 0.4, y0 - px * 1.02, wide + px * 0.8, px * 1.4);
+        }
+        g.fillStyle = color;
+        g.fillText(text, x0, y0);
+    };
+    const fit = (text, wide) => {
+        const rows = [];
+        let row = '';
+        for (const word of text.split(' ')) {
+            const next = row ? `${row} ${word}` : word;
+            if (row && g.measureText(next).width > wide) {
+                rows.push(row);
+                row = word;
+            } else row = next;
+        }
+        return [...rows, row];
+    };
+    const corners = (b, long, thick) => {
+        g.lineWidth = thick;
+        g.beginPath();
+        for (const [cx, cy, sx, sy] of [[b.x, b.y, 1, 1], [b.x + b.w, b.y, -1, 1], [b.x, b.y + b.h, 1, -1], [b.x + b.w, b.y + b.h, -1, -1]]) {
+            g.moveTo(cx + long * sx, cy);
+            g.lineTo(cx, cy);
+            g.lineTo(cx, cy + long * sy);
+        }
+        g.stroke();
+    };
+
+    function follow(things, now) {
+        const free = new Set(tracks.keys());
+        for (const t of things) {
+            const cx = t.box.x + t.box.w / 2, cy = t.box.y + t.box.h / 2;
+            const id = [...free].find((k) => {
+                const o = tracks.get(k);
+                return o.label === t.label && Math.hypot(o.box.x + o.box.w / 2 - cx, o.box.y + o.box.h / 2 - cy) < Math.max(t.box.w, t.box.h) * 0.6;
+            });
+            if (id === undefined) tracks.set(++serial, { ...t, box: { ...t.box }, goal: t.box, since: now, last: now });
+            else {
+                free.delete(id);
+                Object.assign(tracks.get(id), { goal: t.box, score: t.score, last: now });
+            }
+        }
+    }
+
+    return {
+        // `fresh`: hay detección nueva. Devuelve los objetos que se acaban de identificar, para el sonido
+        draw({ view, mirror, now, seen, fresh, threat, level, notice, sum, still, floor }) {
+            const { w, h } = view, k = Math.max(0.78, Math.min(1.35, Math.min(w, h) / 720)), at = place(view, mirror), small = w < 700;
+            const pad = (small ? 14 : 28) * k, body = Math.max(12, 14 * k), hot = LEVELS.indexOf(level) >= 2;
+            const boxAt = (b) => {
+                const [p, q] = [at(b), at({ x: b.x + b.w, y: b.y + b.h })];
+                return { x: Math.min(p.x, q.x), y: p.y, w: Math.abs(q.x - p.x), h: q.y - p.y };
+            };
+            // Lo que siga a un objeto no pisa las lecturas de arriba ni el veredicto de abajo
+            const roof = pad + body * (small ? 7.4 : 2), ground = h - floor - body * 8;
+            const named = [];
+            g.clearRect(0, 0, w, h);
+            if (fresh) follow(seen.things, now);
+
+            // Objetos: primero se analizan y luego aparece el nombre
+            for (const [id, t] of tracks) {
+                if (now - t.last > 700) {
+                    tracks.delete(id);
+                    continue;
+                }
+                for (const key of ['x', 'y', 'w', 'h']) t.box[key] += (t.goal[key] - t.box[key]) * 0.25;
+                const human = t.label === 'person';
+                if (human && seen.faces.length) continue; // la cara ya marca al humano
+                const b = boxAt(t.box), rule = THINGS[t.label], weapon = rule?.kind === 'weapon', age = now - t.since;
+                g.strokeStyle = weapon ? INK : HOT;
+                corners(b, Math.min(b.w, b.h, 90 * k) * 0.22, weapon ? 3 * k : 1.6 * k);
+                const tx = Math.max(pad, Math.min(b.x + 6 * k, w - 170 * k)), ty = Math.max(roof, Math.min(b.y + body * 1.5, ground));
+                if (age < 750) {
+                    write(`${x.scan} ${still ? '' : hex(now * 7919 + id * 104729, 4)}`, body * 0.9, tx, ty, { color: DIM, back: BACK });
+                    continue;
+                }
+                if (!t.named) {
+                    t.named = true;
+                    named.push(t.label);
+                }
+                write(nameOf(t.label, language).toUpperCase(), body * 1.1, tx, ty, { bold: true, back: BACK });
+                write(`${human ? x.match : (KINDS[language] ?? KINDS.es)[rule?.kind ?? 'item']} ${Math.round(t.score * 100)}%`, body * 0.88, tx, ty + body * 1.45, { color: weapon ? INK : DIM, back: BACK });
+                const note = rule?.kind === 'obstacle' && t.box.w * t.box.h > 0.3 ? x.obstacle : rule?.note?.[language === 'en' ? 1 : 0];
+                if (note) write(note, body * 0.88, tx, ty + body * 2.8, { color: INK, back: BACK });
+            }
+
+            // Caras: malla de puntos y encuadre del objetivo principal
+            const target = seen.faces.reduce((a, f) => (!a || f.box.w > a.box.w ? f : a), null);
+            for (const face of seen.faces) {
+                g.fillStyle = 'rgb(255 214 204 / 0.6)';
+                for (let i = 0; i < face.points.length; i += 5) {
+                    const p = at(face.points[i]);
+                    g.fillRect(p.x - 0.8, p.y - 0.8, 1.7, 1.7);
+                }
+                const b = boxAt(face.box), grow = b.w * 0.16, frame = { x: b.x - grow, y: b.y - grow, w: b.w + grow * 2, h: b.h + grow * 2 };
+                g.strokeStyle = face === target ? INK : HOT;
+                corners(frame, frame.w * 0.2, (face === target ? 2.6 : 1.4) * k);
+                if (face !== target) continue;
+                const r = Math.max(frame.w, frame.h) * 0.62, cx = frame.x + frame.w / 2, cy = frame.y + frame.h / 2, spin = still ? 0 : now / 2400;
+                g.strokeStyle = 'rgb(255 120 100 / 0.7)';
+                g.lineWidth = 1.4 * k;
+                for (let i = 0; i < 4; i++) {
+                    g.beginPath();
+                    g.arc(cx, cy, r, spin + (i * Math.PI) / 2, spin + (i * Math.PI) / 2 + 0.7);
+                    g.stroke();
+                }
+                write(`${x.human} ≈ ${number.format(metres(face))} m`, body, Math.max(pad, Math.min(frame.x, w - 150 * k)), Math.max(roof, frame.y - body * 0.7), { bold: true, back: BACK });
+            }
+
+            // Manos: esqueleto de la mano y nombre del gesto
+            for (const [i, hand] of seen.hands.entries()) {
+                const sign = seen.signs.find((s) => s.hands.includes(i)), bad = SIGNS[sign?.id]?.force > 0;
+                g.strokeStyle = bad ? INK : 'rgb(255 130 110 / 0.85)';
+                g.lineWidth = (bad ? 2.6 : 1.5) * k;
+                for (const line of TIPS) {
+                    g.beginPath();
+                    line.forEach((n, j) => {
+                        const p = at(hand.points[n]);
+                        if (j) g.lineTo(p.x, p.y);
+                        else g.moveTo(p.x, p.y);
+                    });
+                    g.stroke();
+                }
+                if (sign && sign.hands[0] === i) {
+                    const p = at(hand.points[0]), name = (SIGNS[sign.id][language] ?? SIGNS[sign.id].es).name;
+                    font(body, true);
+                    const half = g.measureText(name).width / 2 + body;
+                    write(name, body, Math.max(half, Math.min(p.x, w - half)), Math.max(roof, Math.min(p.y + body * 1.8, ground)), { align: 'center', bold: true, back: BACK });
+                }
+            }
+
+            // Columna izquierda: código que corre, como en la película
+            if (now - fed > (still ? 1e9 : 130) || !feed.length) {
+                fed = now;
+                const n = Math.floor(now * 31);
+                feed = [...feed, `${hex(0x9000 + (n % 4096), 4)}  ${OPS[n % OPS.length]} $${hex(n * 2654435761, 4)}`].slice(small ? -5 : -14);
+            }
+            const top = pad + body;
+            g.globalAlpha = 0.85;
+            if (!small) feed.forEach((row, i) => write(row, body * 0.86, pad, top + body * (3.6 + i * 1.32), { color: DIM }));
+            g.globalAlpha = 1;
+            write(target ? x.locked : x.mode, body * 1.15, pad, top, { bold: true, back: BACK });
+            write(`${x.checksum} ${sum}`, body * 0.88, pad, top + body * 1.5, { color: DIM, back: BACK });
+
+            // Columna derecha: lecturas
+            const face = target ? (x.faces[target.sign] ?? x.neutral) : '-';
+            [[x.threat, `${Math.round(threat.anger)}%`], [x.insults, threat.insults], [x.objects, tracks.size], [x.face, face]].forEach(([name, value], i) =>
+                write(`${name}: ${value}`, body, w - pad, top + body * i * 1.5, { align: 'right', back: BACK })
+            );
+
+            // Veredicto y frase de Skynet
+            const base = h - floor - 14 * k, bar = Math.min(w - pad * 2, 520 * k), left = (w - bar) / 2;
+            g.fillStyle = 'rgb(18 0 0 / 0.7)';
+            g.fillRect(left, base, bar, 7 * k);
+            g.fillStyle = hot ? INK : HOT;
+            g.fillRect(left, base, (bar * threat.anger) / 100, 7 * k);
+            g.textBaseline = 'alphabetic';
+            write(x.level[level].toUpperCase(), (small ? 21 : 28) * k, w / 2, base - 13 * k, { align: 'center', bold: true, back: hot ? 'rgb(150 8 0 / 0.85)' : BACK });
+            if (notice) {
+                const px = (small ? 15 : 18) * k;
+                font(px, true);
+                const rows = fit(notice.text, Math.min(w - pad * 2.5, 640 * k)), shown = still ? 1e4 : (now - notice.at) / 16;
+                let left = shown;
+                rows.forEach((row, i) => {
+                    if (left > 0) write(row.slice(0, left), px, w / 2, base - (small ? 58 : 72) * k - (rows.length - 1 - i) * px * 1.42, { align: 'center', bold: true, back: BACK });
+                    left -= row.length;
+                });
+                // Menú de respuestas de la primera película, tras un insulto
+                if (notice.menu && now - notice.at < 4200) {
+                    const pick = Math.min(notice.pick, still ? notice.pick : Math.floor((now - notice.at) / 330));
+                    const mx = small ? pad : pad, my = h * (small ? 0.34 : 0.56);
+                    write(`${x.reply}:`, body * 1.05, mx, my, { bold: true, back: BACK });
+                    x.replies.forEach((row, i) => write(row, body * 1.05, mx, my + body * 1.55 * (i + 1), i === pick ? { color: '#2a0200', bold: true, back: '#ffb3a6' } : { back: BACK }));
+                }
+            }
+            return named;
+        }
+    };
+}

@@ -49,3 +49,4 @@ package-lock.json
 
 # modelos 3D de terceros, con licencia propia
 /modelos/*.glb
+/modelos/vision/

@@ -6,8 +6,8 @@ import s from './kit.module.css';
 
 const cx = (...names) => names.filter(Boolean).join(' ');
 
-// Botón de acero. Con `href` es un enlace.
-export function Btn({ href, tone, size, wide, cost, bare, className, children, ...rest }) {
+// Botón de acero. Con `href` es un enlace; con `reload`, uno que carga la página entera.
+export function Btn({ href, tone, size, wide, cost, bare, reload, className, children, ...rest }) {
     const props = { className: cx(s.btn, tone === 'primary' && s.primary, size && s[size], wide && s.wide, className), ...rest };
     const inside = (
         <>
@@ -23,10 +23,11 @@ export function Btn({ href, tone, size, wide, cost, bare, className, children, .
             )}
         </>
     );
+    const Anchor = reload ? 'a' : Link;
     return href ? (
-        <Link href={href} {...props}>
+        <Anchor href={href} {...props}>
             {inside}
-        </Link>
+        </Anchor>
     ) : (
         <button type="button" {...props}>
             {inside}

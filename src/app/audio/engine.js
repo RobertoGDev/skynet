@@ -285,3 +285,17 @@ export function setEnabled(on) {
     enabled = on;
     if (ctx) master.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, 0.08);
 }
+
+// Pitido electrónico sintetizado: de `from` a `to` Hz. Para lecturas y avisos de la visión
+export function tone(from, { to = from, time = 0.07, volume = 0.12, type = 'square', delay = 0 } = {}) {
+    if (!ready()) return;
+    const node = ctx.createOscillator(), gain = ctx.createGain(), at = ctx.currentTime + delay;
+    node.type = type;
+    node.frequency.setValueAtTime(from, at);
+    node.frequency.exponentialRampToValueAtTime(to, at + time);
+    gain.gain.setValueAtTime(volume, at);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + time);
+    node.connect(gain).connect(fx);
+    node.start(at);
+    node.stop(at + time + 0.02);
+}
