@@ -166,7 +166,11 @@ export default function LoginPage() {
                     </Panel>
                 )}
                 <p className={s.foot}>
-                    {t('RESTRICTED_ACCESS')} <Link href="/creditos">{language === 'en' ? 'Credits' : 'Créditos'}</Link>
+                    {t('RESTRICTED_ACCESS')}{' '}
+                    <span className={s.links}>
+                        <Link href="/creditos">{language === 'en' ? 'Credits' : 'Créditos'}</Link>
+                        <Link href="/cookies">Cookies</Link>
+                    </span>
                 </p>
             </div>
         </main>

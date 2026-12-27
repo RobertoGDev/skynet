@@ -1,0 +1,16 @@
+/* Aviso discreto: en escritorio queda sobre el T-800, sin tapar el acceso */
+.notice {
+  position: fixed; z-index: 60; left: max(1rem, env(safe-area-inset-left)); bottom: max(1rem, env(safe-area-inset-bottom));
+  width: min(27rem, calc(100vw - 2rem)); display: grid; gap: 0.9rem; padding: 1rem 1.1rem;
+  color: var(--ink); background: var(--plate); border: 1px solid var(--line); border-top: 2px solid var(--ice);
+}
+.notice p { font-size: 0.9375rem; line-height: 1.45; text-wrap: pretty; }
+.notice a { color: var(--ice); text-decoration: underline; text-underline-offset: 0.2em; }
+.notice a:hover { color: #fff; }
+.notice a:focus-visible { outline: 2px solid var(--ice); outline-offset: 2px; }
+.choices { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+/* Hueco al final de la página para que el aviso no tape contenido en el móvil */
+@media (max-width: 52rem) {
+  .notice { left: 0; bottom: 0; width: 100%; padding-bottom: max(1rem, env(safe-area-inset-bottom)); border-inline: 0; border-bottom: 0; }
+  :global(body:has([data-cookie-notice])) { padding-bottom: 11rem; }
+}

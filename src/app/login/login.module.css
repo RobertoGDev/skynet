@@ -14,6 +14,7 @@
 .checks { display: grid; gap: 0.75rem; }
 .foot { color: var(--dim); font-size: 0.8125rem; }
 .foot a { display: inline-block; padding: 0.4rem 0.5rem; color: var(--ice); text-decoration: underline; text-underline-offset: 0.2em; }
+.links { display: inline-block; white-space: nowrap; margin-left: -0.5rem; }
 .foot a:hover { color: #fff; }
 @media (max-width: 52rem) {
   .page { grid-template-columns: 1fr; align-content: start; }

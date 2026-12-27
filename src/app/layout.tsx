@@ -3,6 +3,7 @@ import { LanguageProvider } from './context/LanguageContext';
 import { AudioProvider } from './context/AudioContext';
     import { AIProvider } from './context/AIContext';
 import { AuthProvider } from './components/AuthProvider';
+import CookieNotice from './components/CookieNotice';
 import TimelineSkin from './components/TimelineSkin';
 import 'leaflet/dist/leaflet.css';
 import './globals.css';
@@ -46,6 +47,7 @@ export default function RootLayout({
                 <TimelineSkin />
                 <AuthProvider>
                     <LanguageProvider>
+                        <CookieNotice />
                         <AudioProvider>
                             <AIProvider>{children}</AIProvider>
                         </AudioProvider>
