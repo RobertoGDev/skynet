@@ -40,6 +40,7 @@ export async function GET(request) {
     const source = createReadStream(file).on('error', (error) => cipher.destroy(error));
     cipher.push(head);
     return new Response(Readable.toWeb(source.pipe(cipher).on('close', () => source.destroy())), {
-        headers: { ...headers, 'Content-Type': 'application/octet-stream', 'Content-Length': String(info.size + HEAD_SIZE) }
+        // El tamaño va también aparte: Content-Length se pierde al enviarse por partes
+        headers: { ...headers, 'Content-Type': 'application/octet-stream', 'Content-Length': String(info.size + HEAD_SIZE), 'X-Model-Size': String(info.size + HEAD_SIZE) }
     });
 }

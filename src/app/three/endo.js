@@ -19,7 +19,7 @@ export async function fetchModel(url, onProgress) {
     const response = await fetch(url);
     if (response.status === 204) return null;
     if (!response.ok) throw new Error(`Modelo: ${response.status}`);
-    const total = Number(response.headers.get('content-length'));
+    const total = Number(response.headers.get('x-model-size'));
     const data = onProgress && total && response.body ? await collect(response.body, total, onProgress) : await response.arrayBuffer();
     return new GLTFLoader().parseAsync(await unpack(data), '');
 }
