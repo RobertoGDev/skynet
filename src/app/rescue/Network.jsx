@@ -101,7 +101,10 @@ export default function Network({ nodes, at, visited, onVisit, burning, danger, 
                     p.copy(spot.get(el.dataset.id)).project(camera);
                     const visible = p.z < 1 && Math.abs(p.x) < 0.98 && Math.abs(p.y) < 0.96;
                     el.style.visibility = visible ? 'visible' : 'hidden';
-                    if (visible) el.style.transform = `translate(${((p.x + 1) / 2) * w}px, ${((1 - p.y) / 2) * h}px)`;
+                    if (!visible) return;
+                    const x = ((p.x + 1) / 2) * w, long = el.firstChild.offsetWidth + 24;
+                    el.style.transform = `translate(${x}px, ${((1 - p.y) / 2) * h}px)`;
+                    el.toggleAttribute('data-left', x + long > w && x > long); // no cabe a la derecha del nodo
                 });
             }
         });

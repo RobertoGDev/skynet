@@ -79,6 +79,7 @@ export function play(name, options) {
 }
 
 // Locución grabada; el ambiente baja mientras habla. Solo suena una a la vez.
+// La promesa se cumple cuando termina o la corta otra.
 let speaking = null;
 let line = 0;
 export async function say(name) {
@@ -91,12 +92,13 @@ export async function say(name) {
         speaking = source;
         duck(true);
         hush(true);
-        source.onended = () => {
-            if (speaking !== source) return;
-            speaking = null;
-            duck(false);
-            hush(false);
-        };
+        await new Promise((done) => {
+            source.onended = done;
+        });
+        if (speaking !== source) return;
+        speaking = null;
+        duck(false);
+        hush(false);
     } catch {
         // Sin la grabación, la escena sigue
     }

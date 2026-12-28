@@ -28,7 +28,8 @@ const TEXT = {
         title: 'Cadena de montaje', intro: 'Elige una unidad. Lee qué necesita cada hueco, coge el componente adecuado y cierra los anclajes cuando el cursor pase por la zona iluminada.',
         soon: 'Planos clasificados', soonText: (n) => `Acceso denegado, humano. Skynet aún está forjando el ${n}: su montaje se desbloqueará en una próxima actualización.`,
         choose: 'Montar', boot: 'Arranque', plan: 'Plano', tray: 'Bandeja', integrity: 'Integridad', time: 'Tiempo', step: (a, b) => `Pieza ${a} de ${b}`,
-        drag: 'Arrastra la pieza hasta el hueco iluminado. Fuera de ella giras la cámara; la rueda o dos dedos acercan.', place: 'Colocar', lock: 'Cerrar anclaje', locks: (a, b) => `Anclaje ${a} de ${b}`, lockHint: 'Pulsa cuando el cursor esté en la zona clara',
+        leave: 'Salir', loading: 'Trayendo la unidad del almacén…', failed: 'No se ha podido cargar la unidad. Comprueba la conexión.', reload: 'Reintentar',
+        drag: 'Arrastra la pieza hasta el hueco iluminado o pulsa Colocar. Fuera de ella giras la cámara.', place: 'Colocar', lock: 'Cerrar anclaje', locks: (a, b) => `Anclaje ${a} de ${b}`, lockHint: 'Pulsa cuando el cursor esté en la zona clara',
         missed: 'Anclaje fuera de sitio.', wrong: 'Componente incompatible.', bed: 'Cama de montaje con la unidad tumbada', other: 'Cambiar de unidad',
         won: (n) => `${n} operativo`, wonText: (g, i, t) => `Montaje completado en ${t} con integridad del ${i}%. Calificación ${g}.`, lost: 'Unidad desechada', lostText: 'Demasiados errores: el chasis ya no sirve. Skynet lo manda a fundición.', again: 'Montar otra', retry: 'Repetir'
     },
@@ -36,7 +37,8 @@ const TEXT = {
         title: 'Assembly line', intro: 'Choose a unit. Read what each socket needs, pick the right component and close the clamps when the cursor crosses the lit zone.',
         soon: 'Classified blueprints', soonText: (n) => `Access denied, human. Skynet is still forging the ${n}: its assembly unlocks in a future update.`,
         choose: 'Build', boot: 'Boot', plan: 'Blueprint', tray: 'Tray', integrity: 'Integrity', time: 'Time', step: (a, b) => `Part ${a} of ${b}`,
-        drag: 'Drag the part to the glowing socket. Drag elsewhere to turn the camera; wheel or two fingers to zoom.', place: 'Place', lock: 'Close clamp', locks: (a, b) => `Clamp ${a} of ${b}`, lockHint: 'Press when the cursor is in the bright zone',
+        leave: 'Leave', loading: 'Fetching the unit from storage…', failed: 'The unit could not be loaded. Check your connection.', reload: 'Retry',
+        drag: 'Drag the part to the glowing socket or press Place. Drag elsewhere to turn the camera.', place: 'Place', lock: 'Close clamp', locks: (a, b) => `Clamp ${a} of ${b}`, lockHint: 'Press when the cursor is in the bright zone',
         missed: 'Clamp out of place.', wrong: 'Incompatible component.', bed: 'Assembly bed with the unit lying down', other: 'Change unit',
         won: (n) => `${n} online`, wonText: (g, i, t) => `Assembly finished in ${t} at ${i}% integrity. Grade ${g}.`, lost: 'Unit scrapped', lostText: 'Too many mistakes: the chassis is useless. Skynet sends it to the smelter.', again: 'Build another', retry: 'Try again'
     }
@@ -114,6 +116,7 @@ function Workshop({ first, entry, x, language, onLeave, onAgain }) {
     const [order, setOrder] = useState(() => shuffle(3));
     const [showEnd, setShowEnd] = useState(false);
     const [boot, setBoot] = useState(0); // paso del arranque; al pasar del último, la unidad despierta
+    const [load, setLoad] = useState(0); // % descargado, 'ready' o 'failed'
     const timers = useRef([]);
     useEffect(() => () => timers.current.forEach(clearTimeout), []);
     const bootList = useRef(null);
@@ -128,7 +131,7 @@ function Workshop({ first, entry, x, language, onLeave, onAgain }) {
         if (finished) bootList.current.scrollIntoView({ block: 'nearest' });
     }, [finished]);
     const broken = integrity <= 0;
-    const seconds = useStopwatch(!tour.open && !awake && !broken);
+    const seconds = useStopwatch(load === 'ready' && !tour.open && !awake && !broken);
 
     const hurt = (amount, text) => {
         setIntegrity((v) => Math.max(0, v - amount));
@@ -202,8 +205,20 @@ function Workshop({ first, entry, x, language, onLeave, onAgain }) {
         <main className={s.workshop} data-busy={held !== null || locks !== null || undefined}>
             <div ref={field} data-tour="bed" className={s.field} aria-hidden="true" />
             <div className={s.bed}>
-                <Bed ref={bed} field={field} model={model} steps={steps} index={index} held={held} onPlace={placed} finished={finished} awake={awake} label={x.bed} />
+                <Bed ref={bed} field={field} model={model} steps={steps} index={index} held={held} onPlace={placed} finished={finished} awake={awake} label={x.bed} onLoad={setLoad} />
             </div>
+            {load === 'ready' ? null : (
+                <div className={s.loading}>
+                    {load === 'failed' ? (
+                        <>
+                            <Alert>{x.failed}</Alert>
+                            <Btn onClick={onAgain}>{x.reload}</Btn>
+                        </>
+                    ) : (
+                        <Meter label={x.loading} value={load} text={load ? `${load}%` : '…'} />
+                    )}
+                </div>
+            )}
             <Panel title={`${x.plan} ${model.name}`} data-tour="plan" className={s.plan}>
                 <Meter label={x.integrity} value={integrity} hot={integrity < 45} />
                 <p className={s.time}>
@@ -239,7 +254,8 @@ function Workshop({ first, entry, x, language, onLeave, onAgain }) {
                     {TUTORIAL[language].open}
                 </Btn>
                 <Btn size="small" onClick={onLeave}>
-                    {x.other}
+                    <span className={s.long}>{x.other}</span>
+                    <span className={s.short}>{x.leave}</span>
                 </Btn>
             </Panel>
             {finished || broken ? null : (
@@ -249,7 +265,7 @@ function Workshop({ first, entry, x, language, onLeave, onAgain }) {
                     <p>{step.need[language]}</p>
                     <div className={s.options}>
                         {order.map((option) => (
-                            <Btn key={option} wide aria-pressed={held === option} disabled={locks !== null} onClick={() => take(option)}>
+                            <Btn key={option} wide aria-pressed={held === option} disabled={load !== 'ready' || locks !== null} onClick={() => take(option)}>
                                 {step.options[option][language]}
                             </Btn>
                         ))}

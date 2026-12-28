@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { useEffect, useImperativeHandle, useRef } from 'react';
 import * as THREE from 'three';
 import { calm, createStage, damp, Glide } from '../three/stage';
-import { dressEndo, each, loadEndo } from '../three/endo';
+import { dressEndo, each, fetchParts, loadEndo } from '../three/endo';
 import { IGNITION } from '../../lib/assembly/boot.js';
 import { approach, lift as liftOf } from '../../lib/assembly/approach.js';
 
@@ -177,13 +177,12 @@ function buildCrane(scene) {
 }
 
 // `field` es el hueco libre entre los paneles: la cámara centra ahí la acción
-export default function Bed({ ref, field, model, steps, index, held, onPlace, finished, awake, label }) {
+export default function Bed({ ref, field, model, steps, index, held, onPlace, finished, awake, label, onLoad }) {
     const host = useRef(null);
     const api = useRef(null);
     const latest = useRef(null);
-    const [failed, setFailed] = useState(false);
     useEffect(() => {
-        latest.current = { onPlace };
+        latest.current = { onPlace, onLoad };
     });
     useImperativeHandle(ref, () => ({ place: () => api.current?.place(), eject: () => api.current?.eject(), sparks: (color) => api.current?.sparks(color), plug: () => api.current?.plug(), pulse: () => api.current?.pulse(), charge: (level) => api.current?.charge(level) }), []);
 
@@ -205,7 +204,7 @@ export default function Bed({ ref, field, model, steps, index, held, onPlace, fi
         let parts = {}, carrying = false, dragging = false, placing = false, standing = 0, current = null, orbit = 0;
         // Arranque: ojos apagados hasta el encendido, cable y luz de la sala
         const eyes = []; // { material, base, glow }
-        let link = null, plugged = false, slide = 1, flow = 0, charge = 0, ignition = 0, room = 1;
+        let link = null, plugged = false, slide = 1, away = 1, flow = 0, charge = 0, ignition = 0, room = 1;
         const wake = (dt, t) => {
             if (ignition) ignition += dt;
             const lit = (i) => ignition > (i ? IGNITION.second : IGNITION.first);
@@ -308,8 +307,10 @@ export default function Bed({ ref, field, model, steps, index, held, onPlace, fi
                     front.position.copy(eye);
                     aim.to(front3, 1.1, dt);
                 } else {
+                    // En vertical, la pieza que espera ocupa sitio encima del hueco: se abre el plano hasta colocarla
+                    away = damp(away, carrying && !placing && free.aspect <= 1.1 ? 1.4 : 1, 3, dt);
                     // Cabe la pieza y su hueco: en pantallas estrechas hace falta alejarse
-                    const distance = Math.max(focus.size * 1.95, 2.4) * Math.max(1, 1.05 / free.aspect) * free.shrink * spin.zoom;
+                    const distance = Math.max(focus.size * 1.95, 2.4) * Math.max(1, 1.05 / free.aspect) * free.shrink * spin.zoom * away;
                     goal.copy(facing()).multiplyScalar(distance).add(focus.center);
                     aim.to(focus.center, 0.9, dt);
                 }
@@ -320,7 +321,7 @@ export default function Bed({ ref, field, model, steps, index, held, onPlace, fi
             }
         });
         if (!stage) {
-            queueMicrotask(() => alive && setFailed(true));
+            queueMicrotask(() => alive && latest.current.onLoad('failed'));
             return () => {
                 alive = false;
             };
@@ -410,7 +411,9 @@ export default function Bed({ ref, field, model, steps, index, held, onPlace, fi
             }
             const at = current && pointer(e);
             ball.center.copy(focus.center).add(shift.copy(offset).applyQuaternion(body.quaternion));
-            ball.radius = Math.max(0.3, focus.size * 0.62);
+            // Nunca menos de 32 px: las piezas pequeñas también se cogen con el dedo
+            const pixel = (2 * camera.position.distanceTo(ball.center) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) / node.clientHeight;
+            ball.radius = Math.max(0.3, focus.size * 0.62, pixel * 32);
             if (carrying && !placing && at && ray.ray.intersectsSphere(ball)) {
                 dragging = true;
                 grabbed.copy(at).sub(seen(offset));
@@ -572,12 +575,20 @@ export default function Bed({ ref, field, model, steps, index, held, onPlace, fi
 
         const names = steps.flatMap((s) => s.parts);
         // Se monta con las piezas del usuario, si las ha importado
-        loadEndo(names)
-            .then((loaded) => dressEndo(loaded, names, model.id).catch((error) => {
-                if (model.own) throw error; // sin sus piezas no hay nada que montar
-                console.error(error);
-                return loaded;
-            }))
+        let told = 0;
+        const progress = (value) => {
+            const percent = Math.floor(value * 100);
+            if (!alive || percent === told) return;
+            told = percent;
+            latest.current.onLoad(percent);
+        };
+        const own = fetchParts(model.id, progress).catch((error) => {
+            if (model.own) throw error; // sin sus piezas no hay nada que montar
+            console.error(error);
+            return null;
+        });
+        Promise.all([loadEndo(names), own])
+            .then(([loaded, gltf]) => dressEndo(loaded, names, model.id, gltf))
             .then((loaded) => {
                 if (!alive) return;
                 parts = loaded;
@@ -602,8 +613,12 @@ export default function Bed({ ref, field, model, steps, index, held, onPlace, fi
                 });
                 ready = true;
                 node.dispatchEvent(new Event('ready'));
+                latest.current.onLoad('ready');
             })
-            .catch(() => alive && setFailed(true));
+            .catch((error) => {
+                console.error(error);
+                if (alive) latest.current.onLoad('failed');
+            });
         return () => {
             alive = false;
             api.current = null;
@@ -643,7 +658,6 @@ export default function Bed({ ref, field, model, steps, index, held, onPlace, fi
 
     return (
         <div ref={host} role="img" aria-label={label} style={{ position: 'absolute', inset: 0, touchAction: 'none', cursor: held === null ? 'default' : 'grab' }}>
-            {failed ? <p style={{ padding: '2rem' }}>WebGL</p> : null}
         </div>
     );
 }

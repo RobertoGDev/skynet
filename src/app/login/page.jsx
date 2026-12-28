@@ -20,8 +20,8 @@ const STEPS = [
 ];
 
 const TEXT = {
-    es: { or: '¿Eres nuevo? Entra o regístrate con tu cuenta', google: 'Continuar con Google', privacy: 'Entras con un alias. No guardamos ni tu nombre ni tu correo.' },
-    en: { or: 'New here? Sign in or register with your account', google: 'Continue with Google', privacy: 'You get an alias. We store neither your name nor your email.' }
+    es: { or: '¿Eres nuevo? Entra o regístrate con tu cuenta', google: 'Continuar con Google', privacy: 'Entras con un alias. No guardamos ni tu nombre ni tu correo.', verified: 'Identidad verificada', welcome: 'Bienvenido a la red.', opening: 'Abriendo la consola de arranque…' },
+    en: { or: 'New here? Sign in or register with your account', google: 'Continue with Google', privacy: 'You get an alias. We store neither your name nor your email.', verified: 'Identity verified', welcome: 'Welcome to the network.', opening: 'Opening the startup console…' }
 };
 
 // Logotipo oficial, como pide Google para sus botones de acceso
@@ -49,6 +49,7 @@ export default function LoginPage() {
     const [error, setError] = useState('');
     const [busy, setBusy] = useState(false);
     const [google, setGoogle] = useState(false);
+    const [verified, setVerified] = useState(false);
     const [boot, setBoot] = useState(0);
     const woken = useRef(false);
     const router = useRouter();
@@ -102,8 +103,12 @@ export default function LoginPage() {
                 return;
             }
             play('door', { volume: 0.8 });
-            if (language === 'es') say('welcome');
+            setVerified(true);
             replayBoot();
+            router.prefetch('/dashboard');
+            // La consola habla nada más abrirse: antes tiene que acabar la bienvenida
+            const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+            await Promise.all([wait(1800), language === 'es' && Promise.race([say('welcome'), wait(7000)])]);
             router.push('/dashboard');
         } catch (failure) {
             console.error(t('AUTH_ERROR'), failure);
@@ -135,6 +140,14 @@ export default function LoginPage() {
                                 const value = Math.max(0, Math.min(100, (boot - from) * 2.9));
                                 return <Meter key={key} label={t(key)} value={value} text={value >= 100 ? t('ONLINE') : `${Math.round(value)}%`} />;
                             })}
+                        </div>
+                    </Panel>
+                ) : verified ? (
+                    <Panel title={t('SECURE_ACCESS_TERMINAL')}>
+                        <div ref={(node) => node?.focus()} className={s.verified} role="status" tabIndex={-1}>
+                            <h2>{x.verified}</h2>
+                            <p>{x.welcome}</p>
+                            <p>{x.opening}</p>
                         </div>
                     </Panel>
                 ) : (

@@ -73,3 +73,9 @@
   .console { height: calc(62dvh - 5rem); min-height: 17rem; } .log { padding: 0.75rem; }
   .line { padding: 0.5rem 0.75rem; }
 }
+/* Móvil tumbado: misión y consola, una al lado de la otra */
+@media (max-height: 34rem) and (pointer: coarse) and (orientation: landscape) {
+  .session { display: grid; grid-template: calc(100dvh - 5rem) auto / minmax(0, 2fr) minmax(0, 3fr); }
+  .tutor { max-height: none; } .tutor > div:last-child { overflow-y: auto; } .aid { flex-wrap: wrap; }
+  .console { height: auto; min-height: 0; } .map { grid-column: 1 / -1; }
+}

@@ -14,11 +14,28 @@ function load() {
     return pending;
 }
 
-export async function fetchModel(url) {
+// `onProgress` recibe de 0 a 1 lo descargado, si el servidor dice cuánto ocupa
+export async function fetchModel(url, onProgress) {
     const response = await fetch(url);
     if (response.status === 204) return null;
     if (!response.ok) throw new Error(`Modelo: ${response.status}`);
-    return new GLTFLoader().parseAsync(await unpack(await response.arrayBuffer()), '');
+    const total = Number(response.headers.get('content-length'));
+    const data = onProgress && total && response.body ? await collect(response.body, total, onProgress) : await response.arrayBuffer();
+    return new GLTFLoader().parseAsync(await unpack(data), '');
+}
+async function collect(body, total, onProgress) {
+    const chunks = [], reader = body.getReader();
+    let size = 0;
+    for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        chunks.push(value);
+        size += value.length;
+        onProgress(Math.min(1, size / total));
+    }
+    const all = new Uint8Array(size);
+    chunks.reduce((at, chunk) => (all.set(chunk, at), at + chunk.length), 0);
+    return all.buffer;
 }
 
 // Recorre las mallas de una pieza: puede ser una sola o un grupo con varios acabados
@@ -35,8 +52,8 @@ const FIT = {
 };
 // Cambia las piezas de serie por las del usuario que existan (modelos/piezas.glb, t600.glb,
 // tx.glb) y añade las que solo tiene su modelo: cables, pistones, rodillas…
-export async function dressEndo(parts, names, series) {
-    const gltf = await fetchModel(partsUrl(series));
+export const fetchParts = (series, onProgress) => fetchModel(partsUrl(series), onProgress);
+export function dressEndo(parts, names, series, gltf) {
     if (!gltf) return parts;
     gltf.scene.children.slice().forEach((part) => names.includes(part.name) && (parts[part.name] = part));
     Object.entries(FIT[series]).forEach(([name, [position, scale]]) => {

@@ -16,6 +16,7 @@
 .network button { pointer-events: auto; position: absolute; left: 0; top: 0; visibility: hidden; cursor: pointer; }
 .network button span { display: block; transform: translate(1.5rem, -50%); padding: 0.2rem 0.55rem; font: 0.875rem var(--mono); color: var(--ink); background: rgb(from var(--plate) r g b / 0.82); border-left: 2px solid var(--ice); white-space: nowrap; transition: background-color 0.2s, color 0.2s; }
 .network button[data-kind='dir'] span, .network button[data-kind='root'] span { font: 400 0.8125rem var(--display); border-left-width: 4px; }
+.network button[data-left] span { translate: calc(-100% - 3rem) 0; border-left: 0; border-right: 2px solid var(--ice); }
 .network button[data-seen] span { color: var(--dim); }
 .network button[aria-current] span, .network button:hover span { background: var(--skynet-red); color: #fff; border-color: #fff; }
 
@@ -83,5 +84,6 @@
   .path { left: 0; right: 0; bottom: 0; max-width: none; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; border-inline: 0; padding-bottom: env(safe-area-inset-bottom); } .path button { flex: none; min-height: 2.75rem; }
   .file { inset: auto 0 2.75rem; width: auto; max-height: 62%; z-index: 3; animation-name: sheet; }
   .network button span { font-size: 0.75rem; padding: 0.15rem 0.4rem; transform: translate(1rem, -50%); }
+  .network button[data-left] span { translate: calc(-100% - 2rem) 0; }
 }
 @keyframes sheet { from { opacity: 0; transform: translateY(2rem); } }

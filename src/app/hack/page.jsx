@@ -90,6 +90,8 @@ function Session({ role, x, language, first, onAgain, onLeave }) {
     const stuck = game.stuck >= 2;
     const revealed = hinted === game.mission || game.stuck > 0;
     const { outcome } = game;
+    // La portada puede estar desplazada: la misión empieza arriba
+    useEffect(() => window.scrollTo(0, 0), []);
     const seconds = useStopwatch(!paused && !outcome);
 
     // El rastreo no avanza con el tutorial abierto
