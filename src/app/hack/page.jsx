@@ -6,10 +6,12 @@ import { loop, play, say, stopLoop } from '../audio/engine';
 import { useLanguage } from '../context/LanguageContext';
 import Hud from '../ui/Hud';
 import { UI as TUTORIAL } from '../tutorial/text';
+import Share from '../share/Share';
 import Tutorial from '../tutorial/Tutorial';
 import { useTutorial } from '../tutorial/useTutorial';
 import { Btn, Ending, Kicker, Meter, Panel } from '../ui/Kit';
 import { useGuard } from '../ui/useGuard';
+import { useStopwatch } from '../ui/useStopwatch';
 import Net from './Net';
 import s from './hack.module.css';
 
@@ -88,6 +90,7 @@ function Session({ role, x, language, first, onAgain, onLeave }) {
     const stuck = game.stuck >= 2;
     const revealed = hinted === game.mission || game.stuck > 0;
     const { outcome } = game;
+    const seconds = useStopwatch(!paused && !outcome);
 
     // El rastreo no avanza con el tutorial abierto
     useEffect(() => {
@@ -241,6 +244,7 @@ function Session({ role, x, language, first, onAgain, onLeave }) {
                             <Btn size="big" onClick={onLeave}>
                                 {x.change}
                             </Btn>
+                            <Share game="hack" result={{ role, won: outcome === 'won', seconds, errors: game.errors }} />
                         </>
                     }>
                     <p>{x[`${outcome}Text`][role]}</p>

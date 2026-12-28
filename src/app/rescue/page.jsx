@@ -7,6 +7,7 @@ import { loop, play, say, stopLoop } from '../audio/engine';
 import { useLanguage } from '../context/LanguageContext';
 import Hud from '../ui/Hud';
 import { UI as TUTORIAL } from '../tutorial/text';
+import Share from '../share/Share';
 import Tutorial from '../tutorial/Tutorial';
 import { useTutorial } from '../tutorial/useTutorial';
 import { Btn, Ending, Kicker, Panel } from '../ui/Kit';
@@ -289,6 +290,7 @@ function Mission({ x, language, first, onAgain, onLeave }) {
                             <Btn size="big" href="/dashboard">
                                 {x.home}
                             </Btn>
+                            <Share game="rescue" result={{ won: outcome === 'won', left: game.left, units: game.units }} />
                         </>
                     }>
                     <p>{outcome === 'won' ? x.wonText(clock(game.left)) : game.units >= MAX_UNITS ? x.lostUnits : x.lostTime}</p>

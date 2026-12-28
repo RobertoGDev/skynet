@@ -4,6 +4,8 @@ import { useEffect, useImperativeHandle, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { calm, createStage, damp, Glide } from '../three/stage';
 import { dressEndo, each, loadEndo } from '../three/endo';
+import { IGNITION } from '../../lib/assembly/boot.js';
+import { approach, lift as liftOf } from '../../lib/assembly/approach.js';
 
 // Holograma: solo se ven los contornos, como una radiografía
 const hologram = (color, power) =>
@@ -38,6 +40,30 @@ function buildBed(scene) {
     const floor = new THREE.GridHelper(120, 80, '#2c6f7e', '#12272d');
     floor.position.y = -7.2;
     scene.add(floor);
+}
+
+// Cable de la consola a la sien. Los pulsos de luz recorren la curva cuando pasan datos
+function buildCable(scene, port) {
+    const cable = new THREE.Group();
+    const at = (x, y, z) => new THREE.Vector3(port.x + x, port.y + y, port.z + z);
+    const curve = new THREE.CatmullRomCurve3([at(0, 0, 0), at(0.8, 0.12, 0.05), at(1.7, -0.2, 0.5), at(3.4, -0.6, 1.5), at(7, -0.2, 3.4), at(14, 1, 6)]);
+    const skin = new THREE.MeshStandardMaterial({ color: '#20292d', metalness: 0.4, roughness: 0.5 });
+    const chrome = new THREE.MeshStandardMaterial({ color: '#b4bfc3', metalness: 0.9, roughness: 0.3 });
+    cable.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 90, 0.055, 10), skin));
+    [[0.3, 0.13, chrome], [0.12, 0.2, skin]].forEach(([length, radius, material], i) => {
+        const plug = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, length, 18), material);
+        plug.rotation.z = Math.PI / 2;
+        plug.position.copy(at(i ? 0.34 : 0.15, i ? 0.05 : 0.02, 0));
+        cable.add(plug);
+    });
+    const light = new THREE.MeshBasicMaterial({ color: new THREE.Color('#7fe0ff').multiplyScalar(2.2) });
+    const beads = Array.from({ length: 7 }, () => {
+        const bead = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), light);
+        cable.add(bead);
+        return bead;
+    });
+    scene.add(cable);
+    return { cable, curve, beads };
 }
 
 const BEAM = 15;
@@ -151,7 +177,7 @@ function buildCrane(scene) {
 }
 
 // `field` es el hueco libre entre los paneles: la cámara centra ahí la acción
-export default function Bed({ ref, field, model, steps, index, held, onPlace, finished, label }) {
+export default function Bed({ ref, field, model, steps, index, held, onPlace, finished, awake, label }) {
     const host = useRef(null);
     const api = useRef(null);
     const latest = useRef(null);
@@ -159,7 +185,7 @@ export default function Bed({ ref, field, model, steps, index, held, onPlace, fi
     useEffect(() => {
         latest.current = { onPlace };
     });
-    useImperativeHandle(ref, () => ({ place: () => api.current?.place(), eject: () => api.current?.eject(), sparks: (color) => api.current?.sparks(color) }), []);
+    useImperativeHandle(ref, () => ({ place: () => api.current?.place(), eject: () => api.current?.eject(), sparks: (color) => api.current?.sparks(color), plug: () => api.current?.plug(), pulse: () => api.current?.pulse(), charge: (level) => api.current?.charge(level) }), []);
 
     useEffect(() => {
         const node = host.current;
@@ -177,6 +203,38 @@ export default function Bed({ ref, field, model, steps, index, held, onPlace, fi
         let raise = 0, letGo = 0, spread = '';
         const finish = new Map(); // acabado de cada malla; en userData se rompería al clonar
         let parts = {}, carrying = false, dragging = false, placing = false, standing = 0, current = null, orbit = 0;
+        // Arranque: ojos apagados hasta el encendido, cable y luz de la sala
+        const eyes = []; // { material, base, glow }
+        let link = null, plugged = false, slide = 1, flow = 0, charge = 0, ignition = 0, room = 1;
+        const wake = (dt, t) => {
+            if (ignition) ignition += dt;
+            const lit = (i) => ignition > (i ? IGNITION.second : IGNITION.first);
+            eyes.forEach((one, i) => {
+                const since = ignition - (i ? IGNITION.second : IGNITION.first);
+                const goal = ignition ? (lit(i) ? 1 + 2.2 * Math.exp(-since * 1.6) : 0) : charge * (still ? 0.7 : 0.6 + Math.sin(t * 12) * 0.12);
+                one.glow = damp(one.glow, goal, 14, dt);
+                one.material.emissiveIntensity = one.base * one.glow;
+            });
+            const shine = eyes.reduce((sum, one) => sum + one.glow, 0) / Math.max(1, eyes.length);
+            stare.intensity = shine * 1.8;
+            // La sala se oscurece al conectar, se apaga al encender y vuelve cuando se levanta
+            const dark = standing ? 1 : ignition ? 0.03 : link ? 0.5 : 1;
+            room = damp(room, dark, ignition && !standing ? 7 : 1.4, dt);
+            scene.environmentIntensity = room;
+            lamp.intensity = 2600 * room;
+            rim.intensity = 2.4 * room;
+            if (ignition && !standing && !still) spin.zoom = damp(spin.zoom, lit(1) ? 0.5 : 0.85, 1.6, dt);
+            if (ignition > IGNITION.stand) handle.stand();
+            if (!link) return;
+            slide = damp(slide, plugged && !ignition ? 0 : 1, 5, dt);
+            link.cable.position.set(slide * 5, slide * 0.8, slide * 1.5);
+            link.cable.visible = slide < 0.98 && !standing;
+            flow = Math.max(0, flow - dt * 0.9);
+            link.beads.forEach((bead, i) => {
+                bead.visible = flow > 0.02;
+                if (bead.visible) link.curve.getPoint(1 - ((t * 0.55 + i / link.beads.length) % 1), bead.position);
+            });
+        };
         const holder = new THREE.Group();
         body.add(holder);
 
@@ -193,6 +251,7 @@ export default function Bed({ ref, field, model, steps, index, held, onPlace, fi
             onFrame(dt, t) {
                 socket.uniforms.time.value = ghost.uniforms.time.value = t;
                 socket.uniforms.power.value = 0.8 + Math.sin(t * 4) * 0.35;
+                wake(dt, t);
                 // Pieza en la grúa
                 if (carrying) {
                     lift.to(wish, dragging ? 0.12 : placing ? 0.32 : 0.55, dt);
@@ -308,6 +367,8 @@ export default function Bed({ ref, field, model, steps, index, held, onPlace, fi
         alert.position.set(0, 6, -8);
         const front = new THREE.DirectionalLight('#e8f7ff', 0); // acompaña a la cámara al ponerse en pie
         front.target.position.set(0, 8, -9);
+        const stare = new THREE.PointLight(model.eye, 0, 7, 1.6); // la luz que sale de los ojos
+        body.add(stare);
         scene.add(front, front.target, lamp, lamp.target, rim, alert, body, sparkPoints);
 
         const point = new THREE.Vector3(), plane = new THREE.Plane(), ray = new THREE.Raycaster(), mouse = new THREE.Vector2(), hit = new THREE.Vector3();
@@ -317,10 +378,21 @@ export default function Bed({ ref, field, model, steps, index, held, onPlace, fi
             ray.setFromCamera(mouse, camera);
             camera.getWorldDirection(point);
             plane.setFromNormalAndCoplanarPoint(point, focus.center);
-            return ray.ray.intersectPlane(plane, hit) ? body.worldToLocal(hit).sub(current.center) : null;
+            return ray.ray.intersectPlane(plane, hit) ? hit.clone().sub(focus.center) : null;
+        };
+        // Dónde se ve la pieza sobre el plano del hueco, y al revés: el punto elevado hacia la
+        // cámara que se ve en ese mismo sitio. Así se arrastra por delante de la unidad
+        const seen = (at) => {
+            point.copy(at).applyQuaternion(body.quaternion).add(focus.center);
+            ray.set(camera.position, point.sub(camera.position).normalize());
+            return ray.ray.intersectPlane(plane, hit) ? hit.clone().sub(focus.center) : new THREE.Vector3();
+        };
+        const raised = (flat) => {
+            point.copy(camera.position).sub(focus.center).sub(flat).normalize();
+            return flat.clone().addScaledVector(point, liftOf(flat.toArray(), point.toArray(), focus.size)).applyQuaternion(flatten);
         };
         // Sobre la pieza, el gesto la arrastra; fuera de ella, gira la cámara. Dos dedos acercan
-        const fingers = new Map(), grabbed = new THREE.Vector3(), ball = new THREE.Sphere();
+        const fingers = new Map(), grabbed = new THREE.Vector3(), over = new THREE.Vector3(), flatten = body.quaternion.clone().invert(), ball = new THREE.Sphere();
         let turning = false, pinch = 0;
         const zoomBy = (k) => (spin.zoom = THREE.MathUtils.clamp(spin.zoom * k, 0.45, 2.2));
         const spread2 = () => {
@@ -341,7 +413,7 @@ export default function Bed({ ref, field, model, steps, index, held, onPlace, fi
             ball.radius = Math.max(0.3, focus.size * 0.62);
             if (carrying && !placing && at && ray.ray.intersectsSphere(ball)) {
                 dragging = true;
-                grabbed.copy(at).sub(offset);
+                grabbed.copy(at).sub(seen(offset));
             } else turning = true;
         };
         const move = (e) => {
@@ -359,9 +431,10 @@ export default function Bed({ ref, field, model, steps, index, held, onPlace, fi
                 spin.pitch += dy * 0.005;
             } else if (dragging) {
                 const at = pointer(e);
-                if (at) wish.copy(at).sub(grabbed);
+                if (!at) return;
+                wish.copy(raised(over.copy(at).sub(grabbed)));
                 // Cerca del hueco la pieza entra sola
-                if (wish.length() < focus.size * 0.14) {
+                if (over.length() < focus.size * 0.14) {
                     dragging = false;
                     handle.place();
                 }
@@ -372,7 +445,7 @@ export default function Bed({ ref, field, model, steps, index, held, onPlace, fi
             turning = false;
             if (!dragging) return;
             dragging = false;
-            if (wish.length() < Math.max(0.3, focus.size * 0.34)) handle.place();
+            if (over.length() < Math.max(0.3, focus.size * 0.34)) handle.place();
         };
         const wheel = (e) => {
             e.preventDefault();
@@ -428,12 +501,10 @@ export default function Bed({ ref, field, model, steps, index, held, onPlace, fi
                 body.updateWorldMatrix(true, true);
                 crane.grab(holder.children);
                 raise = letGo = 0;
-                // Espera junto al hueco, en el plano de la pantalla: a la derecha, o encima si es estrecha
-                const d = focus.size, view = facing(), right = new THREE.Vector3().crossVectors(HEADWARD, view).normalize(), above = new THREE.Vector3().crossVectors(view, right);
-                const [x, y] = free.aspect > 1.1 ? [0.62, 0.2] : [0.18, 0.5];
-                const flat = body.quaternion.clone().invert();
-                wish.copy(right).multiplyScalar(d * x).addScaledVector(above, d * y).applyQuaternion(flat);
-                offset.copy(right).multiplyScalar(d * x * 2.6).addScaledVector(above, d * (y + 1)).applyQuaternion(flat);
+                // Llega por delante de la mesa y espera junto al hueco, sin cruzar la unidad
+                const { wait, from } = approach(facing().toArray(), focus.size, free.aspect > 1.1);
+                wish.set(...wait).applyQuaternion(flatten);
+                offset.set(...from).applyQuaternion(flatten);
                 lift.stop();
                 carrying = true;
                 placing = false;
@@ -462,6 +533,35 @@ export default function Bed({ ref, field, model, steps, index, held, onPlace, fi
                     p.setXYZ(i, focus.center.x, focus.center.y, focus.center.z);
                 });
             },
+            // Enfoca la cara y deja la consola lista para conectar
+            connect() {
+                if (!ready || link) return;
+                body.updateWorldMatrix(true, true);
+                const box = new THREE.Box3(), temple = new THREE.Box3(), sockets = new THREE.Box3();
+                ['skull', 'jaw', 'eyeL', 'eyeR'].forEach((name) => parts[name] && box.expandByObject(parts[name]));
+                ['eyeL', 'eyeR'].forEach((name) => parts[name] && sockets.expandByObject(parts[name]));
+                temple.setFromObject(parts.plate ?? parts.cpu);
+                const port = temple.getCenter(new THREE.Vector3());
+                port.x = temple.max.x - 0.04;
+                box.getCenter(focus.center);
+                focus.size = box.getSize(new THREE.Vector3()).length() * 0.92;
+                focus.dir.set(0.55, 1, 0.12);
+                const between = sockets.getCenter(new THREE.Vector3());
+                between.y = sockets.max.y + 0.55;
+                stare.position.copy(body.worldToLocal(between));
+                current = null;
+                crane.drop();
+                link = buildCable(scene, port);
+            },
+            plug() {
+                plugged = true;
+                flow = 1;
+            },
+            pulse: () => (flow = 1),
+            charge: (level) => (charge = level),
+            ignite() {
+                if (!ignition) ignition = 0.001;
+            },
             stand() {
                 if (!standing) standing = 0.001;
             }
@@ -484,7 +584,12 @@ export default function Bed({ ref, field, model, steps, index, held, onPlace, fi
                 Object.entries(parts).forEach(([name, part]) => {
                     each(part, (mesh) => {
                         const kind = mesh.material.name;
-                        if (name.startsWith('eye') && (!kind || kind === 'optica')) mesh.material.emissive.set(model.eye);
+                        if (name.startsWith('eye') && (!kind || kind === 'optica')) {
+                            mesh.material = mesh.material.clone(); // cada ojo se enciende por su cuenta
+                            mesh.material.emissive.set(model.eye);
+                            eyes[name === 'eyeL' ? 0 : 1] = { material: mesh.material, base: mesh.material.emissiveIntensity, glow: 0 };
+                            mesh.material.emissiveIntensity = 0;
+                        }
                         else if (kind) {
                             mesh.material.side = THREE.DoubleSide;
                         } else if (!['cpu', 'ram', 'cell'].includes(name)) {
@@ -518,12 +623,13 @@ export default function Bed({ ref, field, model, steps, index, held, onPlace, fi
         const node = host.current;
         const show = () => {
             api.current?.show(steps[index], new Set(steps.slice(0, index).flatMap((s) => s.parts)));
-            if (finished) api.current?.stand();
+            if (finished) api.current?.connect();
+            if (awake) api.current?.ignite();
         };
         show();
         node.addEventListener('ready', show);
         return () => node.removeEventListener('ready', show);
-    }, [steps, index, finished]);
+    }, [steps, index, finished, awake]);
 
     // Si se elige una pieza antes de que cargue el modelo, la grúa la coge al terminar
     useEffect(() => {

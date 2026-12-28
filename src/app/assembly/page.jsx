@@ -3,15 +3,20 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { hasOwnParts } from '../three/endo';
+import { IGNITION, PHASES, afterFault } from '../../lib/assembly/boot.js';
 import { DAMAGE, MODELS, STAGES, grade, shuffle, stepsOf } from '../../lib/assembly/data.js';
 import { play, say } from '../audio/engine';
 import { useLanguage } from '../context/LanguageContext';
+import Share from '../share/Share';
 import Hud from '../ui/Hud';
 import { UI as TUTORIAL } from '../tutorial/text';
 import Tutorial from '../tutorial/Tutorial';
 import { useTutorial } from '../tutorial/useTutorial';
 import { Alert, Btn, Ending, Kicker, Meter, Panel } from '../ui/Kit';
 import { useGuard } from '../ui/useGuard';
+import { useStopwatch } from '../ui/useStopwatch';
+import { clock } from '../../lib/share.js';
+import Boot from './Boot';
 import s from './assembly.module.css';
 
 const Bed = dynamic(() => import('./Bed'), { ssr: false });
@@ -22,18 +27,18 @@ const TEXT = {
     es: {
         title: 'Cadena de montaje', intro: 'Elige una unidad. Lee qué necesita cada hueco, coge el componente adecuado y cierra los anclajes cuando el cursor pase por la zona iluminada.',
         soon: 'Planos clasificados', soonText: (n) => `Acceso denegado, humano. Skynet aún está forjando el ${n}: su montaje se desbloqueará en una próxima actualización.`,
-        choose: 'Montar', plan: 'Plano', tray: 'Bandeja', integrity: 'Integridad', step: (a, b) => `Pieza ${a} de ${b}`,
+        choose: 'Montar', boot: 'Arranque', plan: 'Plano', tray: 'Bandeja', integrity: 'Integridad', time: 'Tiempo', step: (a, b) => `Pieza ${a} de ${b}`,
         drag: 'Arrastra la pieza hasta el hueco iluminado. Fuera de ella giras la cámara; la rueda o dos dedos acercan.', place: 'Colocar', lock: 'Cerrar anclaje', locks: (a, b) => `Anclaje ${a} de ${b}`, lockHint: 'Pulsa cuando el cursor esté en la zona clara',
         missed: 'Anclaje fuera de sitio.', wrong: 'Componente incompatible.', bed: 'Cama de montaje con la unidad tumbada', other: 'Cambiar de unidad',
-        won: (n) => `${n} operativo`, wonText: (g, i) => `Montaje completado con integridad del ${i}%. Calificación ${g}.`, lost: 'Unidad desechada', lostText: 'Demasiados errores: el chasis ya no sirve. Skynet lo manda a fundición.', again: 'Montar otra', retry: 'Repetir'
+        won: (n) => `${n} operativo`, wonText: (g, i, t) => `Montaje completado en ${t} con integridad del ${i}%. Calificación ${g}.`, lost: 'Unidad desechada', lostText: 'Demasiados errores: el chasis ya no sirve. Skynet lo manda a fundición.', again: 'Montar otra', retry: 'Repetir'
     },
     en: {
         title: 'Assembly line', intro: 'Choose a unit. Read what each socket needs, pick the right component and close the clamps when the cursor crosses the lit zone.',
         soon: 'Classified blueprints', soonText: (n) => `Access denied, human. Skynet is still forging the ${n}: its assembly unlocks in a future update.`,
-        choose: 'Build', plan: 'Blueprint', tray: 'Tray', integrity: 'Integrity', step: (a, b) => `Part ${a} of ${b}`,
+        choose: 'Build', boot: 'Boot', plan: 'Blueprint', tray: 'Tray', integrity: 'Integrity', time: 'Time', step: (a, b) => `Part ${a} of ${b}`,
         drag: 'Drag the part to the glowing socket. Drag elsewhere to turn the camera; wheel or two fingers to zoom.', place: 'Place', lock: 'Close clamp', locks: (a, b) => `Clamp ${a} of ${b}`, lockHint: 'Press when the cursor is in the bright zone',
         missed: 'Clamp out of place.', wrong: 'Incompatible component.', bed: 'Assembly bed with the unit lying down', other: 'Change unit',
-        won: (n) => `${n} online`, wonText: (g, i) => `Assembly finished at ${i}% integrity. Grade ${g}.`, lost: 'Unit scrapped', lostText: 'Too many mistakes: the chassis is useless. Skynet sends it to the smelter.', again: 'Build another', retry: 'Try again'
+        won: (n) => `${n} online`, wonText: (g, i, t) => `Assembly finished in ${t} at ${i}% integrity. Grade ${g}.`, lost: 'Unit scrapped', lostText: 'Too many mistakes: the chassis is useless. Skynet sends it to the smelter.', again: 'Build another', retry: 'Try again'
     }
 };
 
@@ -108,11 +113,22 @@ function Workshop({ first, entry, x, language, onLeave, onAgain }) {
     const [note, setNote] = useState(null);
     const [order, setOrder] = useState(() => shuffle(3));
     const [showEnd, setShowEnd] = useState(false);
+    const [boot, setBoot] = useState(0); // paso del arranque; al pasar del último, la unidad despierta
+    const timers = useRef([]);
+    useEffect(() => () => timers.current.forEach(clearTimeout), []);
+    const bootList = useRef(null);
+    const later = (run, ms) => timers.current.push(setTimeout(run, ms));
     const bed = useRef(null);
     const field = useRef(null);
     const finished = index >= steps.length;
+    const awake = boot >= PHASES.length;
     const step = steps[Math.min(index, steps.length - 1)];
+    // En pantallas bajas el arranque queda al final del plano: se saca a la vista
+    useEffect(() => {
+        if (finished) bootList.current.scrollIntoView({ block: 'nearest' });
+    }, [finished]);
     const broken = integrity <= 0;
+    const seconds = useStopwatch(!tour.open && !awake && !broken);
 
     const hurt = (amount, text) => {
         setIntegrity((v) => Math.max(0, v - amount));
@@ -125,7 +141,7 @@ function Workshop({ first, entry, x, language, onLeave, onAgain }) {
             stopSoon();
         }
     };
-    const stopSoon = () => setTimeout(() => setShowEnd(true), 900);
+    const stopSoon = () => later(() => setShowEnd(true), 900);
 
     const take = (option) => {
         setHeld(option);
@@ -158,28 +174,41 @@ function Workshop({ first, entry, x, language, onLeave, onAgain }) {
         setHeld(null);
         setOrder(shuffle(3));
         setIndex(index + 1);
-        setTimeout(() => play('confirm', { volume: 0.7 }), 250);
-        if (index + 1 === steps.length) {
-            play('powerup');
-            setTimeout(() => {
-                play('boom');
-                if (language === 'es') say('online');
-            }, 1500);
-            setTimeout(() => setShowEnd(true), 7500);
-        } else if (steps[index + 1].stage !== step.stage) {
+        later(() => play('confirm', { volume: 0.7 }), 250);
+        if (steps[index + 1]?.stage !== step.stage) {
             play('sonar', { volume: 0.6 });
-            if (language === 'es') setTimeout(() => say('installed'), 500);
+            if (language === 'es') later(() => say('installed'), 500);
         }
+    };
+    const fault = () => {
+        setIntegrity(afterFault);
+        play('error');
+        play('zap', { volume: 0.5 });
+        bed.current.sparks('#ff4a2a');
+    };
+    // Tras el encendido: apagón, un ojo, el otro, y la unidad se levanta 
+    const advance = () => {
+        setBoot(boot + 1);
+        if (boot + 1 < PHASES.length) return;
+        play('powerdown');
+        later(() => play('zap', { volume: 0.7 }), IGNITION.first * 1000);
+        later(() => play('boom'), IGNITION.second * 1000);
+        later(() => language === 'es' && say('online'), IGNITION.second * 1000 + 700);
+        later(() => play('powerup'), IGNITION.stand * 1000);
+        later(() => setShowEnd(true), IGNITION.stand * 1000 + 6500);
     };
 
     return (
         <main className={s.workshop} data-busy={held !== null || locks !== null || undefined}>
             <div ref={field} data-tour="bed" className={s.field} aria-hidden="true" />
             <div className={s.bed}>
-                <Bed ref={bed} field={field} model={model} steps={steps} index={index} held={held} onPlace={placed} finished={finished} label={x.bed} />
+                <Bed ref={bed} field={field} model={model} steps={steps} index={index} held={held} onPlace={placed} finished={finished} awake={awake} label={x.bed} />
             </div>
             <Panel title={`${x.plan} ${model.name}`} data-tour="plan" className={s.plan}>
                 <Meter label={x.integrity} value={integrity} hot={integrity < 45} />
+                <p className={s.time}>
+                    <span>{x.time}</span> <strong>{clock(seconds)}</strong>
+                </p>
                 <ol className={s.stages}>
                     {STAGES.map((stage) => (
                         <li key={stage.id} data-on={!finished && step.stage === stage.id ? '' : undefined}>
@@ -195,6 +224,16 @@ function Workshop({ first, entry, x, language, onLeave, onAgain }) {
                             </ul>
                         </li>
                     ))}
+                    <li ref={bootList} data-on={finished && !awake ? '' : undefined}>
+                        <h3>{x.boot}</h3>
+                        <ul>
+                            {PHASES.map((phase, i) => (
+                                <li key={phase.id} data-state={!finished || i > boot ? 'todo' : i === boot ? 'now' : 'done'}>
+                                    {phase.name[language]}
+                                </li>
+                            ))}
+                        </ul>
+                    </li>
                 </ol>
                 <Btn size="small" onClick={tour.show}>
                     {TUTORIAL[language].open}
@@ -218,6 +257,7 @@ function Workshop({ first, entry, x, language, onLeave, onAgain }) {
                     {note ? <Alert>{note}</Alert> : null}
                 </Panel>
             )}
+            {finished && !awake ? <Boot model={model} at={boot} bed={bed} language={language} onFault={fault} onNext={advance} /> : null}
             {held !== null && locks === null && !broken ? (
                 <div className={s.dock}>
                     <p>{x.drag}</p>
@@ -241,10 +281,10 @@ function Workshop({ first, entry, x, language, onLeave, onAgain }) {
                             <Btn tone="primary" size="big" onClick={broken ? onAgain : onLeave}>
                                 {broken ? x.retry : x.again}
                             </Btn>
-                            {broken ? <Btn onClick={onLeave}>{x.other}</Btn> : null}
+                            {broken ? <Btn onClick={onLeave}>{x.other}</Btn> : <Share game="assembly" result={{ id: model.id, name: model.name, seconds, integrity, grade: grade(integrity) }} />}
                         </>
                     }>
-                    <p>{broken ? x.lostText : x.wonText(grade(integrity), integrity)}</p>
+                    <p>{broken ? x.lostText : x.wonText(grade(integrity), integrity, clock(seconds))}</p>
                 </Ending>
             ) : null}
         </main>

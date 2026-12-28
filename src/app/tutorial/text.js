@@ -6,14 +6,14 @@ export const UI = {
     es: {
         title: 'Tutorial', step: (a, b) => `Tutorial, ${a} de ${b}`, skip: 'Omitir', back: 'Atrás', next: 'Siguiente', play: 'Empezar', mute: 'No mostrar al empezar', open: 'Tutorial',
         still: {
-            war: 'Leer esto no gasta turnos ni órdenes.', assembly: 'Aquí no hay reloj, y practicar no resta integridad.',
+            war: 'Leer esto no gasta turnos ni órdenes.', assembly: 'El tiempo no corre mientras lees, y practicar no resta integridad.',
             hack: 'El rastreo está parado mientras lees.', rescue: 'El reloj está parado mientras lees.'
         }
     },
     en: {
         title: 'Tutorial', step: (a, b) => `Tutorial, ${a} of ${b}`, skip: 'Skip', back: 'Back', next: 'Next', play: 'Start', mute: 'Do not show at the start', open: 'Tutorial',
         still: {
-            war: 'Reading this uses no turns or orders.', assembly: 'There is no clock here, and practising costs no integrity.',
+            war: 'Reading this uses no turns or orders.', assembly: 'The time is stopped while you read, and practising costs no integrity.',
             hack: 'The trace is stopped while you read.', rescue: 'The clock is stopped while you read.'
         }
     }
@@ -73,9 +73,13 @@ export const STEPS = {
             en: ['Practise the clamp', 'Press the button when the red cursor crosses the bright zone. In the game, some parts have several clamps in a row.']
         },
         {
+            es: ['Y al final, despiértala', 'Con la última pieza se abre la consola de arranque: conéctala a la CPU, repite su señal, dale sus primeras órdenes y mantén pulsado para darle corriente.'],
+            en: ['Then wake it up', 'The last part opens the boot console: connect it to the CPU, repeat its signal, give it its first orders and press and hold to feed it current.']
+        },
+        {
             on: 'plan',
-            es: ['Cuida la integridad', `Un componente equivocado resta ${DAMAGE.part} puntos y un anclaje fallado, ${DAMAGE.lock}. Si llega a cero, la unidad va a la fundición. Puedes ir despacio.`],
-            en: ['Look after integrity', `A wrong component costs ${DAMAGE.part} points and a missed clamp ${DAMAGE.lock}. At zero, the unit goes to the smelter. You can take your time.`]
+            es: ['Cuida la integridad', `Un componente equivocado resta ${DAMAGE.part} puntos y un anclaje fallado, ${DAMAGE.lock}. Si llega a cero, la unidad va a la fundición. Tu tiempo se cuenta, pero no hay límite.`],
+            en: ['Look after integrity', `A wrong component costs ${DAMAGE.part} points and a missed clamp ${DAMAGE.lock}. At zero, the unit goes to the smelter. Your time is counted, but there is no limit.`]
         }
     ],
     hack: [

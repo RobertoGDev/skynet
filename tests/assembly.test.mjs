@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { MODELS, STAGES, grade, shuffle, stepsOf } from '../src/lib/assembly/data.js';
+import { approach, lift } from '../src/lib/assembly/approach.js';
 
 const names = (path) => {
     const glb = readFileSync(new URL(path, import.meta.url));
@@ -39,3 +40,15 @@ for (const model of MODELS.filter((m) => m.own)) {
 test('el armazón solo aparece en las unidades que lo tienen', () => assert.deepEqual(MODELS.map((m) => stepsOf(m, true).some((s) => s.id === 'frame')), [false, true, true]));
 test('el orden de la bandeja conserva todos los componentes', () => assert.deepEqual(shuffle(3).sort(), [0, 1, 2]));
 test('la nota depende de la integridad', () => assert.deepEqual([100, 85, 60, 10].map(grade), ['S', 'A', 'B', 'C']));
+test('la pieza llega por delante: ni bajo la mesa ni por detrás de la unidad', () => {
+    for (const { view, id } of MODELS.flatMap((m) => stepsOf(m, true))) {
+        for (const wide of [true, false]) {
+            const { from, wait } = approach(view, 1, wide);
+            for (const at of [from, wait]) {
+                assert.ok(at[1] >= 0.2, `${id}: queda por debajo del hueco`);
+                assert.ok(at[0] * view[0] + at[1] * view[1] + at[2] * view[2] > 0, `${id}: queda detrás del hueco`);
+            }
+        }
+    }
+});
+test('al llegar al hueco, la pieza arrastrada ya no está elevada', () => assert.ok(lift([1e-6, 0, 0], [0, 1, 0], 1) < 1e-5));

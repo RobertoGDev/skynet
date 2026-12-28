@@ -8,6 +8,7 @@ import { useSession } from 'next-auth/react';
 import { COST, TEMPORAL_MIN_TURN, isVictory } from '../../lib/game/engine.js';
 import { useLanguage } from '../context/LanguageContext';
 import { useTimeline } from '../context/useTimeline';
+import Share from '../share/Share';
 import Hud from '../ui/Hud';
 import { UI as TUTORIAL } from '../tutorial/text';
 import Tutorial from '../tutorial/Tutorial';
@@ -59,6 +60,7 @@ function Ending({ game, record, x, busy, onRestart, onClose }) {
                 <Btn size="small" wide onClick={() => dialog.current.close()}>
                     {x.seeMap}
                 </Btn>
+                <Share game="war" result={{ title, score: game.score, turn: game.turn, won: isVictory(game.outcome) }} />
             </div>
         </dialog>
     );
