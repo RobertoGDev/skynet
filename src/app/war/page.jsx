@@ -13,7 +13,7 @@ import Hud from '../ui/Hud';
 import { UI as TUTORIAL } from '../tutorial/text';
 import Tutorial from '../tutorial/Tutorial';
 import { useTutorial } from '../tutorial/useTutorial';
-import { Btn } from '../ui/Kit';
+import { Btn, Home } from '../ui/Kit';
 import { playSfx } from '../utils/sfx';
 import OrderPanel from './OrderPanel';
 import { TEXT } from './text';
@@ -61,6 +61,7 @@ function Ending({ game, record, x, busy, onRestart, onClose }) {
                     {x.seeMap}
                 </Btn>
                 <Share game="war" result={{ title, score: game.score, turn: game.turn, won: isVictory(game.outcome) }} />
+                <Home />
             </div>
         </dialog>
     );

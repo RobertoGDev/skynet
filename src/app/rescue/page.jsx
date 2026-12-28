@@ -28,7 +28,7 @@ const TEXT = {
         useless: 'Nada que sirva para encontrar a Kyle.', locked: 'Acceso bloqueado. Antes hay que pasar por Acceso_terminal.sh.', done: 'Ya tienes acceso.', cell: 'Celda', prisoner: 'Preso', key: 'Código de apertura', keyText: 'Apúntalo: lo pedirá la puerta.',
         pick: 'Elige la celda', code: 'Código', unlock: 'Abrir celda',
         released: 'T-808 liberado', reasons: { trap: 'Ese archivo era una trampa.', password: 'Contraseña incorrecta.', cell: 'Kyle no está en esa celda.', code: 'Código de apertura incorrecto.' }, seconds: `${PENALTY} segundos menos`,
-        won: 'Kyle Reese está libre', wonText: (t) => `Ha salido por el conducto norte con ${t} de margen. John Connor nacerá.`, lost: 'Apocalipsis', lostTime: 'Se acabó el tiempo. Sin Kyle no hay John Connor, y sin John no hay resistencia.', lostUnits: 'Los T-808 te han encontrado antes. Skynet ha lanzado todo lo que tenía.', again: 'Intentarlo otra vez', home: 'Volver al panel'
+        won: 'Kyle Reese está libre', wonText: (t) => `Ha salido por el conducto norte con ${t} de margen. John Connor nacerá.`, lost: 'Apocalipsis', lostTime: 'Se acabó el tiempo. Sin Kyle no hay John Connor, y sin John no hay resistencia.', lostUnits: 'Los T-808 te han encontrado antes. Skynet ha lanzado todo lo que tenía.', again: 'Intentarlo otra vez'
     },
     en: {
         title: 'Free Kyle Reese', intro: 'Skynet is holding him in a cell of its prison network. You have five minutes to find the files, work out where he is and open the door.',
@@ -40,7 +40,7 @@ const TEXT = {
         useless: 'Nothing here helps find Kyle.', locked: 'Access blocked. You must get through Acceso_terminal.sh first.', done: 'You already have access.', cell: 'Cell', prisoner: 'Prisoner', key: 'Opening code', keyText: 'Write it down: the door will ask for it.',
         pick: 'Choose the cell', code: 'Code', unlock: 'Open cell',
         released: 'T-808 released', reasons: { trap: 'That file was a trap.', password: 'Wrong password.', cell: 'Kyle is not in that cell.', code: 'Wrong opening code.' }, seconds: `${PENALTY} seconds lost`,
-        won: 'Kyle Reese is free', wonText: (t) => `He left through the north duct with ${t} to spare. John Connor will be born.`, lost: 'Apocalypse', lostTime: 'Time ran out. Without Kyle there is no John Connor, and without John there is no resistance.', lostUnits: 'The T-808s found you first. Skynet launched everything it had.', again: 'Try again', home: 'Back to control'
+        won: 'Kyle Reese is free', wonText: (t) => `He left through the north duct with ${t} to spare. John Connor will be born.`, lost: 'Apocalypse', lostTime: 'Time ran out. Without Kyle there is no John Connor, and without John there is no resistance.', lostUnits: 'The T-808s found you first. Skynet launched everything it had.', again: 'Try again'
     }
 };
 const clock = (left) => `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`;
@@ -286,9 +286,6 @@ function Mission({ x, language, first, onAgain, onLeave }) {
                         <>
                             <Btn tone="primary" size="big" onClick={onAgain}>
                                 {x.again}
-                            </Btn>
-                            <Btn size="big" href="/dashboard">
-                                {x.home}
                             </Btn>
                             <Share game="rescue" result={{ won: outcome === 'won', left: game.left, units: game.units }} />
                         </>

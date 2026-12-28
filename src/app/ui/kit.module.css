@@ -47,6 +47,9 @@
 .small { --cut: 0.45rem; min-height: 2.125rem; padding: 0.2rem 0.7rem 0.2rem 0.6rem; font-size: 0.75rem; gap: 0.5rem; letter-spacing: 0.025em; }
 .small .eye { width: 0.55rem; height: 0.55rem; }
 .wide { display: flex; width: 100%; }
+.home { justify-self: start; padding-inline: 1rem; }
+.home .eye { display: none; }
+.home svg { display: block; }
 
 .select { position: relative; display: inline-flex; min-height: 2.125rem; }
 .select select {

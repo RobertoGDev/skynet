@@ -97,7 +97,7 @@ export default function Network({ nodes, at, visited, onVisit, burning, danger, 
 
                 // Etiquetas: solo la vecindad de donde estás
                 const w = node.clientWidth, h = node.clientHeight;
-                labels.current.querySelectorAll('button').forEach((el) => {
+                labels.current?.querySelectorAll('button').forEach((el) => {
                     p.copy(spot.get(el.dataset.id)).project(camera);
                     const visible = p.z < 1 && Math.abs(p.x) < 0.98 && Math.abs(p.y) < 0.96;
                     el.style.visibility = visible ? 'visible' : 'hidden';
