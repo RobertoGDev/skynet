@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { SIGNS, THINGS, lineOf, voiceOf } from '../../lib/vision/catalog.js';
 import { newThreat, step } from '../../lib/vision/threat.js';
+import { HUMAN, levelsOf } from '../../lib/vision/trust.js';
 import { duck, hushVoice, loop, play, speak, stopLoop, tone, unlock } from '../audio/engine';
 import { useAudio } from '../context/AudioContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -170,7 +171,7 @@ export default function Vision() {
         const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
         const mirror = stream.getVideoTracks()[0].getSettings().facingMode !== 'environment' && facing === 'user';
         const tiny = Object.assign(document.createElement('canvas'), { width: 32, height: 24 }), pen = tiny.getContext('2d', { willReadFrequently: true });
-        let raf = 0, frame = -1, last = performance.now(), free = 0, sampled = 0, slip = 0, sum = '00000000', dark = false, level = 'calm', notice = null, waiting = null, threat = newThreat(), lock = null, faces = 0, entering = false;
+        let raf = 0, frame = -1, last = performance.now(), free = 0, sampled = 0, slip = 0, sum = '00000000', dark = false, level = 'calm', notice = null, waiting = null, threat = newThreat(), lock = null, faces = 0, entering = false, shade = { low: 0, high: 1 }, goal = shade;
         let seen = { things: [], faces: [], hands: [], signs: [], body: null };
         source.srcObject = stream;
         source.play().catch(() => {});
@@ -215,8 +216,11 @@ export default function Vision() {
             last = now;
             if (box.width !== Math.round(w * ratio) || box.height !== Math.round(h * ratio)) {
                 Object.assign(box, { width: Math.round(w * ratio), height: Math.round(h * ratio) });
-                Object.assign(film.current, { width: w, height: h });
             }
+            // Se mide aparte: al cambiar de cámara este lienzo es nuevo y el de los textos no.
+            // En móviles con poca memoria, a menos resolución para no perder fluidez
+            const sharp = (navigator.deviceMemory ?? 8) <= 4 ? 1 : ratio, fw = Math.round(w * sharp), fh = Math.round(h * sharp);
+            if (film.current.width !== fw || film.current.height !== fh) Object.assign(film.current, { width: fw, height: fh });
             const view = viewOf(w, h, source.videoWidth, source.videoHeight);
             let fresh = false;
             // Se descansa en proporción a lo que tarda cada análisis, para que la imagen siga fluida
@@ -233,6 +237,7 @@ export default function Vision() {
                 pen.drawImage(source, 0, 0, 32, 24);
                 const { data } = pen.getImageData(0, 0, 32, 24);
                 sum = crc(data);
+                goal = levelsOf(data);
                 let light = 0, top = 0;
                 for (let i = 0; i < data.length; i += 4) {
                     light += data[i + 1];
@@ -243,7 +248,7 @@ export default function Vision() {
             }
             if (eyes.current) {
                 const main = seen.faces.reduce((a, f) => (!a || f.box.w > a.box.w ? f : a), null);
-                const ids = [...seen.signs.map((sign) => sign.id), main?.sign, dark && 'covered', seen.things.some((t) => THINGS[t.label]?.kind === 'weapon' && t.score > 0.5) && 'weapon', seen.things.some((t) => t.label === 'dog') && 'dog'].filter(Boolean);
+                const ids = [...seen.signs.map((sign) => sign.id), main?.sign, dark && 'covered', seen.things.some((t) => THINGS[t.label]?.kind === 'weapon' && t.score > 0.5) && 'weapon', seen.things.some((t) => t.label === 'dog' && t.score > HUMAN) && 'dog'].filter(Boolean);
                 const result = step(threat, ids, now, ms);
                 threat = result.state;
                 if (result.level !== level) {
@@ -267,9 +272,12 @@ export default function Vision() {
             }
             if (notice && now > notice.until) notice = null;
             slip = Math.max(0, slip - ms / 600);
+            // La luz se adapta poco a poco, sin saltos
+            const ease = 1 - Math.exp(-ms / 600);
+            shade = { low: shade.low + (goal.low - shade.low) * ease, high: shade.high + (goal.high - shade.high) * ease };
             const g = box.getContext('2d');
             g.setTransform(ratio, 0, 0, ratio, 0, 0);
-            picture?.draw(source, view, { mirror, time: still ? 0 : now / 1000, heat: threat.anger / 100, slip });
+            picture?.draw(source, view, { mirror, time: still ? 0 : now / 1000, heat: threat.anger / 100, slip, ...shade });
             const floor = tools.current.offsetHeight;
             const { named, locked, blinking, pending } = screen.draw({ view, mirror, now, seen, fresh, threat, level, notice, sum, still, floor });
             recorder.current?.paint(film.current, box, floor, now);

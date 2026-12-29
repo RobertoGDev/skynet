@@ -1,6 +1,7 @@
 import { FaceLandmarker, HandLandmarker, ObjectDetector, PoseLandmarker } from '@mediapipe/tasks-vision';
 import { meshOf } from '../../lib/vision/body.js';
 import { faceSign, handSigns } from '../../lib/vision/gestures.js';
+import { HUMAN, KEEP, createTrust } from '../../lib/vision/trust.js';
 
 const at = (name) => `/api/vision/${name}`;
 const FILES = { wasmLoaderPath: at('motor.js'), wasmBinaryPath: at('motor.wasm') };
@@ -18,7 +19,7 @@ async function make(Task, model, options) {
 }
 
 // Hay una persona delante, aunque el análisis del cuerpo no la encuentre
-export const someone = (seen) => seen.faces.length > 0 || seen.things.some((t) => t.label === 'person');
+export const someone = (seen) => seen.faces.length > 0 || seen.things.some((t) => t.label === 'person' && t.score > HUMAN);
 
 export async function openEyes(onStep) {
     const made = [], blank = Object.assign(document.createElement('canvas'), { width: 64, height: 64 });
@@ -26,10 +27,10 @@ export async function openEyes(onStep) {
     try {
         // De uno en uno: comparten el motor, y así un fallo no deja otros a medias
         for (const [id, Task, model, options] of [
-            ['objects', ObjectDetector, 'objetos.tflite', { scoreThreshold: 0.42, maxResults: 8 }],
+            ['objects', ObjectDetector, 'objetos.tflite', { scoreThreshold: KEEP, maxResults: 12 }],
             ['faces', FaceLandmarker, 'caras.task', { numFaces: 3, outputFaceBlendshapes: true, minFacePresenceConfidence: 0.65, minTrackingConfidence: 0.65 }],
             ['hands', HandLandmarker, 'manos.task', { numHands: 2, minHandDetectionConfidence: 0.55, minTrackingConfidence: 0.5 }],
-            ['body', PoseLandmarker, 'cuerpo.task', { numPoses: 1, minPoseDetectionConfidence: 0.35, minPosePresenceConfidence: 0.4, minTrackingConfidence: 0.4, outputSegmentationMasks: true }]
+            ['body', PoseLandmarker, 'cuerpo.task', { numPoses: 1, minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5, minTrackingConfidence: 0.5, outputSegmentationMasks: true }]
         ]) {
             onStep(id);
             const task = await make(Task, model, options);
@@ -49,7 +50,10 @@ export async function openEyes(onStep) {
     const busy = ['hands', 'body', 'faces', 'hands', 'body', 'objects'], idle = ['hands', 'body', 'faces', 'hands', 'objects'];
     // Hay alguien pero se ha perdido su cuerpo: se busca con prioridad
     const lost = ['body', 'hands', 'body', 'faces', 'body', 'objects'];
-    let turn = 0, last = 1;
+    // Hay un cuerpo sin confirmar: se busca antes a la persona o su cara
+    const check = ['objects', 'faces', 'body', 'hands'];
+    const trust = createTrust();
+    let turn = 0, last = 1, doubt = false;
 
     const look = {
         objects(video, now) {
@@ -76,7 +80,9 @@ export async function openEyes(onStep) {
             if (small.width !== width || small.height !== height) Object.assign(small, { width, height });
             pen.drawImage(video, 0, 0, width, height);
             const found = body.detectForVideo(small, now), [points] = found.landmarks, mask = found.segmentationMasks?.[0];
-            seen.body = points && mask ? meshOf(points, { data: mask.getAsFloat32Array(), width: mask.width, height: mask.height }, seen.body) : null;
+            const real = trust(points, seen, now);
+            doubt = Boolean(points) && !real;
+            seen.body = real && mask ? meshOf(points, { data: mask.getAsFloat32Array(), width: mask.width, height: mask.height }, seen.body) : null;
             found.close();
         }
     };
@@ -84,7 +90,7 @@ export async function openEyes(onStep) {
         look(video, now, only) {
             const time = Math.max(last + 1, Math.round(now)); // MediaPipe exige tiempos crecientes
             last = time;
-            const turns = seen.body ? busy : someone(seen) ? lost : idle;
+            const turns = seen.body ? busy : doubt ? check : someone(seen) ? lost : idle;
             look[only ?? turns[turn++ % turns.length]](video, time);
             seen.signs = handSigns(seen.hands, seen.faces, video.videoWidth / video.videoHeight);
             return seen;

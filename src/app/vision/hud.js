@@ -1,5 +1,6 @@
 import { KINDS, SIGNS, THINGS, nameOf } from '../../lib/vision/catalog.js';
 import { LEVELS } from '../../lib/vision/threat.js';
+import { HUMAN, SURE } from '../../lib/vision/trust.js';
 import { place } from './film';
 import { createGrid } from './grid';
 
@@ -71,6 +72,8 @@ export function createHud(canvas, language, x) {
                 const o = tracks.get(k);
                 return o.label === t.label && Math.hypot(o.box.x + o.box.w / 2 - cx, o.box.y + o.box.h / 2 - cy) < Math.max(t.box.w, t.box.h) * 0.6;
             });
+            // Para aparecer hay que verse claro; para seguir basta con menos. Así lo dudoso no entra y sale
+            if (id === undefined && t.score < SURE) continue;
             if (id === undefined) tracks.set(++serial, { ...t, box: { ...t.box }, goal: t.box, since: now, last: now });
             else {
                 free.delete(id);
@@ -96,7 +99,7 @@ export function createHud(canvas, language, x) {
 
             // La malla del cuerpo va debajo de todo lo demás
             const near = seen.faces.reduce((a, f) => (!a || f.box.w > a.w ? f.box : a), null);
-            const figure = grid.draw({ body: seen.body, person: near !== null || seen.things.some((t) => t.label === 'person'), anchor: near && { x: near.x + near.w / 2, y: near.y + near.h / 2 }, now, at, k, still });
+            const figure = grid.draw({ body: seen.body, person: near !== null || seen.things.some((t) => t.label === 'person' && t.score > HUMAN), anchor: near && { x: near.x + near.w / 2, y: near.y + near.h / 2 }, now, at, k, still });
 
             // Objetos: primero se analizan y luego aparece el nombre
             for (const [id, t] of tracks) {
@@ -201,7 +204,7 @@ export function createHud(canvas, language, x) {
 
             // Columna derecha: lecturas
             const face = target ? (x.faces[target.sign] ?? x.neutral) : '-';
-            [[x.threat, `${Math.round(threat.anger)}%`], [x.insults, threat.insults], [x.objects, tracks.size], [x.face, face]].forEach(([name, value], i) =>
+            [[x.threat, `${Math.round(threat.anger)}%`], [x.insults, threat.insults], [x.objects, [...tracks.values()].filter((t) => t.named).length], [x.face, face]].forEach(([name, value], i) =>
                 write(`${name}: ${value}`, body, w - pad, top + body * i * 1.5, { align: 'right', back: BACK })
             );
 
