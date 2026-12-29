@@ -1,80 +1,75 @@
-// Malla del cuerpo: triángulos finos y blancos, como el análisis de la sonrisa en Terminator 2
-import { PARTS, ZONES, coverOf, createMemory, createReveal } from '../../lib/vision/body.js';
+// Malla del cuerpo: cuadrícula fina, sin diagonales, como cuando el T-800 mide al motorista en Terminator 2
+import { PARTS, STAGES, ZONES, coverOf, createMemory, createReveal, createSettle } from '../../lib/vision/body.js';
 
-const TURN = 1800; // ms en cada zona al repasarlas
+const MANY = 3, LINGER = 900; // filas para dar por vista una parte, y ms que quedan las medidas de la última
+const three = (n) => String(Math.round(Math.min(0.999, Math.max(0, n)) * 1000)).padStart(3, '0');
 
 export function createGrid(g) {
-    const remember = createMemory(), reveal = createReveal(), heat = {};
-    let before = 0, active = null, moved = 0;
+    const remember = createMemory(), settle = createSettle(), reveal = createReveal();
+    let before = 0, tally = null;
     return {
-        // Devuelve las zonas ya analizadas, con lo que se ve de cada una, y la que se está repasando
+        // Devuelve lo que se ve de cada zona, las ya medidas, el punto más alto del cuerpo y las medidas que se teclean
         draw({ body, person, anchor, now, at, k, still }) {
-            const ms = Math.min(200, now - before), mesh = remember(body, now, ms, { person, anchor });
+            const mesh = remember(body, now, Math.min(200, now - before), { person, anchor }), settled = settle(body, now);
             before = now;
-            const cover = coverOf(mesh), { shows, blinking, locked, pending } = reveal(ZONES.filter((zone) => cover[zone] > 0), now);
-            if (!Object.keys(mesh).length) return null;
-            // Con movimiento reducido entran en el mismo orden, sin parpadear
-            const shown = ZONES.filter((zone) => cover[zone] > 0 && (shows(zone) || (still && zone === blinking)));
-            // El repaso avanza a la siguiente zona visible, sin saltos aunque cambie la lista
-            if (still || pending) active = null;
-            else if (shown.length && (!shown.includes(active) || now - moved > TURN)) {
-                active = ZONES.map((_, i) => ZONES[(ZONES.indexOf(active) + 1 + i) % ZONES.length]).find((zone) => shown.includes(zone));
-                moved = now;
+            const present = (id) => mesh[id]?.rows.filter((row) => row.on).length >= MANY;
+            const visible = Object.keys(STAGES).filter((stage) => STAGES[stage].some(present));
+            const { stage, lit, began, done, pending } = reveal(visible, (one) => STAGES[one].every((id) => !present(id) || settled(id)), now);
+            const edges = (ids) => ids.flatMap((id) => mesh[id]?.rows.filter((row) => row.on) ?? []).flatMap((row) => [at(row.a), at(row.b)]);
+            const all = edges(Object.keys(mesh));
+            if (!all.length) return null;
+            const crown = all.reduce((m, p) => (p.y < m.y ? p : m));
+
+            if (began) {
+                // Medidas reales de la parte: posición de sus bordes en milésimas de la imagen
+                const rows = STAGES[began].filter(present).flatMap((id) => mesh[id].rows.filter((row) => row.on));
+                const some = Array.from({ length: 5 }, (_, i) => rows[Math.floor((i * (rows.length - 1)) / 4)]);
+                tally = { stage: began, since: now, rows: some.map(({ a, b }) => [three(a.x) + three(a.y), three(b.x) + three(b.y)]) };
             }
-            for (const zone of ZONES) heat[zone] = (heat[zone] ?? 0) + ((zone === active ? 1 : 0) - (heat[zone] ?? 0)) * (1 - Math.exp(-ms / 180));
-            // Punto más alto del cuerpo, para rotularlo
-            const crown = Object.values(mesh).flatMap(({ rows }) => rows.filter((r) => r.on).flatMap((r) => [at(r.a), at(r.b)])).reduce((m, p) => (p.y < m.y ? p : m));
-            let mark = null;
-            g.lineJoin = 'round';
-            for (const [id, { rows, alpha }] of Object.entries(mesh)) {
-                const { zone, cols } = PARTS[id];
-                if (!shown.includes(zone)) continue;
-                const hot = zone === blinking && !still ? 1 : heat[zone];
-                // Cada fila se comba y las columnas se aprietan en los bordes: da volumen de cilindro
-                const net = rows.map(({ a, b, on }) => {
-                    if (!on) return null;
-                    const p = at(a), q = at(b), dx = q.x - p.x, dy = q.y - p.y, bow = 0.11;
-                    return Array.from({ length: cols + 1 }, (_, j) => {
-                        const t = 0.5 - 0.5 * Math.cos((Math.PI * j) / cols), up = 4 * t * (1 - t) * bow;
-                        return { x: p.x + dx * t - dy * up, y: p.y + dy * t + dx * up };
+            if (tally && !stage && (now - tally.since > LINGER || !visible.includes(tally.stage))) tally = null;
+            let notes = null;
+            if (tally) {
+                const spots = edges(STAGES[tally.stage]), xs = spots.map((p) => p.x), ys = spots.map((p) => p.y);
+                if (spots.length) notes = { ...tally, left: Math.min(...xs), right: Math.max(...xs), y: Math.min(...ys) };
+            }
+
+            if (stage && (lit || still)) {
+                const lines = new Path2D(), rim = new Path2D();
+                for (const id of STAGES[stage].filter(present)) {
+                    const { cols } = PARTS[id];
+                    // Cada fila se comba y las columnas se aprietan en los bordes: da volumen de cilindro
+                    const net = mesh[id].rows.map(({ a, b, on }) => {
+                        if (!on) return null;
+                        const p = at(a), q = at(b), dx = q.x - p.x, dy = q.y - p.y;
+                        return Array.from({ length: cols + 1 }, (_, j) => {
+                            const t = 0.5 - 0.5 * Math.cos((Math.PI * j) / cols), up = 4 * t * (1 - t) * 0.11;
+                            return { x: p.x + dx * t - dy * up, y: p.y + dy * t + dx * up };
+                        });
                     });
-                });
-                const lines = new Path2D(), rim = new Path2D(), skin = new Path2D();
-                const line = (path, p, q) => {
-                    path.moveTo(p.x, p.y);
-                    path.lineTo(q.x, q.y);
-                };
-                net.forEach((row, i) => {
-                    if (!row) return;
-                    for (let j = 0; j < cols; j++) line(lines, row[j], row[j + 1]);
-                    const next = net[i + 1];
-                    if (!next) return;
-                    for (let j = 0; j <= cols; j++) {
-                        line(j === 0 || j === cols ? rim : lines, row[j], next[j]);
-                        if (j === cols) continue;
-                        const lean = (i + j) % 2; // diagonales alternas: triángulos
-                        line(lines, row[j + 1 - lean], next[j + lean]);
-                    }
-                    skin.moveTo(row[0].x, row[0].y);
-                    [...row.slice(1), ...next.toReversed()].forEach((p) => skin.lineTo(p.x, p.y));
-                    skin.closePath();
-                });
-                g.globalAlpha = zone === blinking && !still ? 1 : alpha;
-                g.fillStyle = `rgb(${20 + 235 * hot} ${214 * hot} ${204 * hot} / 0.18)`;
-                g.fill(skin);
-                g.strokeStyle = `rgb(255 235 229 / ${0.55 + 0.35 * hot})`;
-                g.lineWidth = (0.9 + 0.25 * hot) * k;
-                g.stroke(lines);
-                g.lineWidth = 1.7 * k;
-                g.stroke(rim);
-                g.globalAlpha = 1;
-                const row = net.find(Boolean);
-                if (zone === active && row) {
-                    const right = net.filter(Boolean).flatMap((r) => [r[0], r[cols]]).reduce((m, p) => (p.x > m.x ? p : m));
-                    if (!mark || right.x > mark.x) mark = right;
+                    const line = (path, p, q) => {
+                        path.moveTo(p.x, p.y);
+                        path.lineTo(q.x, q.y);
+                    };
+                    net.forEach((row, i) => {
+                        if (!row) return;
+                        const next = net[i + 1], border = !net[i - 1] || !next;
+                        for (let j = 0; j < cols; j++) line(border ? rim : lines, row[j], row[j + 1]);
+                        if (next) for (let j = 0; j <= cols; j++) line(j === 0 || j === cols ? rim : lines, row[j], next[j]);
+                    });
                 }
+                g.lineJoin = g.lineCap = 'round';
+                g.strokeStyle = '#fff4ea';
+                g.lineWidth = 1.3 * k;
+                g.stroke(lines);
+                g.lineWidth = 2.2 * k;
+                g.stroke(rim);
+                g.lineCap = 'butt';
             }
-            return { cover, shown, crown, active, mark, blinking: blinking !== null, pending, locked: locked !== null };
+            const measured = ZONES.filter((zone) => {
+                const own = visible.filter((one) => PARTS[STAGES[one][0]].zone === zone);
+                return own.length > 0 && own.every((one) => done.has(one));
+            });
+            return { cover: coverOf(mesh), measured, crown, notes, began, blinking: stage !== null, pending };
         }
     };
 }

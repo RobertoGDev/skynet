@@ -311,6 +311,34 @@ export function tapSound() {
     };
 }
 
+// Ruido blanco de un segundo, para los chasquidos y las interferencias
+let dust = null;
+function grain(at, time, volume, pitch, sharp) {
+    if (!dust) {
+        dust = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+        const data = dust.getChannelData(0);
+        for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    }
+    const source = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), gain = ctx.createGain();
+    source.buffer = dust;
+    Object.assign(filter, { type: 'bandpass' });
+    filter.frequency.value = pitch;
+    filter.Q.value = sharp;
+    gain.gain.setValueAtTime(volume, at);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + time);
+    source.connect(filter).connect(gain).connect(fx);
+    source.start(at, Math.random() * 0.5, time + 0.01);
+}
+// Tecleo muy rápido, como un teletipo, durante `ms`
+export function keys(ms, volume = 0.3) {
+    if (!ready()) return;
+    for (let t = 0; t < Math.min(ms, 2500); t += 32 + Math.random() * 14) grain(ctx.currentTime + t / 1000, 0.016, volume * (0.7 + Math.random() * 0.5), 2300 + Math.random() * 1500, 2.5);
+}
+// Chisporroteo de una interferencia
+export function hiss(ms, volume = 0.12) {
+    if (ready()) grain(ctx.currentTime, ms / 1000, volume, 1700, 0.6);
+}
+
 // Pitido electrónico sintetizado: de `from` a `to` Hz. Para lecturas y avisos de la visión
 export function tone(from, { to = from, time = 0.07, volume = 0.12, type = 'square', delay = 0 } = {}) {
     if (!ready()) return;

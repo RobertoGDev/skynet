@@ -13,7 +13,7 @@ const ODBL = ['ODbL', 'https://www.openstreetmap.org/copyright'];
 
 // [apartado, obra, enlace, autoría, licencia, cambios]; los textos van en [es, en]
 const CREDITS = [
-    [['Voz de Skynet', 'Skynet’s voice'], 'The Sharvard Corpus', 'https://datashare.ed.ac.uk/handle/10283/574', 'V. Aubanel, M. L. García Lecumberri, M. Cooke', BY3, ['Voz sintetizada con Piper a partir de sus grabaciones, con el tono y la resonancia modificados.', 'Voice synthesised with Piper from their recordings, with altered pitch and resonance.']],
+    [['Voces de Skynet y del Terminator', 'Skynet and Terminator voices'], 'The Sharvard Corpus', 'https://datashare.ed.ac.uk/handle/10283/574', 'V. Aubanel, M. L. García Lecumberri, M. Cooke', BY3, ['Voz sintetizada con Piper a partir de sus grabaciones, con el tono y la resonancia modificados.', 'Voice synthesised with Piper from their recordings, with altered pitch and resonance.']],
     [['Poblaciones', 'Towns'], 'GeoNames', 'https://www.geonames.org', 'GeoNames', BY4, ['Selección de lugares cercanos a la ubicación elegida.', 'Selection of places near the chosen location.']],
     [['Mapa táctico', 'Tactical map'], 'OpenStreetMap', 'https://www.openstreetmap.org', ['Colaboradores de OpenStreetMap', 'OpenStreetMap contributors'], ODBL, ['Colores modificados.', 'Altered colours.']],
     [['Globo de Guerra Futura', 'Future War globe'], 'Natural Earth', 'https://www.naturalearthdata.com', 'Natural Earth', [['Dominio público', 'Public domain']]],

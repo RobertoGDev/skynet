@@ -4,13 +4,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { SIGNS, THINGS, lineOf, voiceOf } from '../../lib/vision/catalog.js';
 import { newThreat, step } from '../../lib/vision/threat.js';
 import { HUMAN, levelsOf } from '../../lib/vision/trust.js';
-import { duck, hushVoice, loop, play, speak, stopLoop, tone, unlock } from '../audio/engine';
+import { duck, hiss, hushVoice, keys, loop, play, speak, stopLoop, tone, unlock } from '../audio/engine';
 import { useAudio } from '../context/AudioContext';
 import { useLanguage } from '../context/LanguageContext';
 import { Alert, Btn, Kicker, Panel } from '../ui/Kit';
 import Clip from './Clip';
 import { createFilm, viewOf } from './film';
-import { crc, createHud } from './hud';
+import { crc, createHud, sectors } from './hud';
 import { canRecord, createRecorder, LIMIT } from './recorder';
 import { TEXT } from './text';
 import s from './vision.module.css';
@@ -171,7 +171,7 @@ export default function Vision() {
         const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
         const mirror = stream.getVideoTracks()[0].getSettings().facingMode !== 'environment' && facing === 'user';
         const tiny = Object.assign(document.createElement('canvas'), { width: 32, height: 24 }), pen = tiny.getContext('2d', { willReadFrequently: true });
-        let raf = 0, frame = -1, last = performance.now(), free = 0, sampled = 0, slip = 0, sum = '00000000', dark = false, level = 'calm', notice = null, waiting = null, threat = newThreat(), lock = null, faces = 0, entering = false, shade = { low: 0, high: 1 }, goal = shade;
+        let raf = 0, frame = -1, last = performance.now(), free = 0, sampled = 0, slip = 0, sum = '00000000', sums = [], frames = 0, rate = 0, beat = false, storm = performance.now() + 7000, calm = 0, dark = false, level = 'calm', notice = null, waiting = null, threat = newThreat(), lock = null, faces = 0, entering = false, shade = { low: 0, high: 1 }, goal = shade;
         let seen = { things: [], faces: [], hands: [], signs: [], body: null };
         source.srcObject = stream;
         source.play().catch(() => {});
@@ -212,6 +212,8 @@ export default function Vision() {
             }
             const box = hud.current, w = box.clientWidth, h = box.clientHeight;
             if (!w || source.readyState < 2 || !source.videoWidth) return;
+            frames++;
+            rate += (1000 / Math.max(1, now - last) - rate) * 0.05;
             const ms = Math.min(100, now - last), ratio = Math.min(devicePixelRatio, 2);
             last = now;
             if (box.width !== Math.round(w * ratio) || box.height !== Math.round(h * ratio)) {
@@ -227,8 +229,9 @@ export default function Vision() {
             if (eyes.current && source.currentTime !== frame && now >= free) {
                 frame = source.currentTime;
                 const from = performance.now();
-                // Mientras entra la malla solo se sigue al cuerpo, para que no se quede atrás
-                seen = eyes.current.look(source, now, entering ? 'body' : null);
+                // Mientras falten partes por medir, un análisis de cada dos es del cuerpo
+                beat = !beat;
+                seen = eyes.current.look(source, now, entering && beat ? 'body' : null);
                 fresh = true;
                 free = performance.now() + (performance.now() - from) * 0.5;
             }
@@ -237,6 +240,7 @@ export default function Vision() {
                 pen.drawImage(source, 0, 0, 32, 24);
                 const { data } = pen.getImageData(0, 0, 32, 24);
                 sum = crc(data);
+                sums = sectors(data, 32, 24);
                 goal = levelsOf(data);
                 let light = 0, top = 0;
                 for (let i = 0; i < data.length; i += 4) {
@@ -275,16 +279,27 @@ export default function Vision() {
             // La luz se adapta poco a poco, sin saltos
             const ease = 1 - Math.exp(-ms / 600);
             shade = { low: shade.low + (goal.low - shade.low) * ease, high: shade.high + (goal.high - shade.high) * ease };
+            // De vez en cuando, una interferencia breve; nunca mientras se mide a alguien
+            if (now > storm && entering) storm = now + 800;
+            if (now > storm) {
+                calm = now + 180 + Math.random() * 200;
+                storm = now + 9000 + Math.random() * 11000;
+                if (!still && eyes.current) hiss(calm - now);
+            }
+            const noise = !still && eyes.current && now < calm ? 1 : 0;
             const g = box.getContext('2d');
             g.setTransform(ratio, 0, 0, ratio, 0, 0);
-            picture?.draw(source, view, { mirror, time: still ? 0 : now / 1000, heat: threat.anger / 100, slip, ...shade });
+            picture?.draw(source, view, { mirror, time: still ? 0 : now / 1000, heat: threat.anger / 100, slip, noise, ...shade });
             const floor = tools.current.offsetHeight;
-            const { named, locked, blinking, pending } = screen.draw({ view, mirror, now, seen, fresh, threat, level, notice, sum, still, floor });
+            const lens = { wide: source.videoWidth, high: source.videoHeight, low: shade.low, top: shade.high, rate, frames };
+            const { named, began, blinking, pending, begun } = screen.draw({ view, mirror, now, seen, fresh, threat, level, notice, sum, sums, lens, noise, still, floor, live: Boolean(eyes.current) });
             recorder.current?.paint(film.current, box, floor, now);
             // Un análisis en medio del parpadeo lo dejaría a tirones: espera a que acabe
             if (blinking) free = now + 90;
             entering = pending;
-            if (locked) play('tick', { volume: 0.9 });
+            // Tecleo: fuerte con cada parte de la malla y suave cuando se escribe el registro
+            if (began) keys(560, 0.5);
+            else if (begun && !blinking) keys(begun, 0.16);
             if (named.length) {
                 tone(1800, { time: 0.04, volume: 0.07 });
                 tone(2400, { time: 0.05, volume: 0.07, delay: 0.06 });

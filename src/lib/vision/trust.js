@@ -4,8 +4,9 @@ export const SURE = 0.5; // para dar por visto un objeto nuevo
 export const KEEP = 0.35; // para seguir viéndolo
 export const HUMAN = 0.42; // para dar por vista a una persona sin más pruebas
 
-// ¿Se rotula ya? Un humano tiene que verse claro y dos veces. Una cosa, clara una vez o dudosa en cuatro análisis
-export const believe = (label, score, times) => (label === 'person' ? score >= SURE && times >= 2 : score >= SURE || times >= 4);
+// ¿Se rotula ya? Un humano tiene que verse claro y dos veces; una cosa, clara. Solo a las máquinas les basta con
+// salir dudosas en cuatro análisis: con lo demás, una pared acaba siendo una tabla de surf
+export const believe = (label, score, times, machine = false) => (label === 'person' ? score >= SURE && times >= 2 : score >= SURE || (machine && times >= 4));
 
 const HOLD = 4000; // ms que dura la confianza en un cuerpo desde la última prueba
 const TWICE = 2500; // ms entre dos avistamientos dudosos para que sumen

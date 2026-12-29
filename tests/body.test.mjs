@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PARTS, ZONES, UPWARD, coverOf, createMemory, createReveal, meshOf } from '../src/lib/vision/body.js';
+import { PARTS, STAGES, ZONES, coverOf, createMemory, createReveal, createSettle, meshOf } from '../src/lib/vision/body.js';
 
 // Figura sintética de pie, de 200 x 300: rectángulos por zonas y los puntos de postura que importan
 const W = 200, H = 300;
@@ -92,43 +92,64 @@ test('mientras se vea su cara, la malla espera y la sigue', () => {
     play(null, 2000, {});
     assert.deepEqual(parts, {});
 });
-test('la malla entra zona a zona, de abajo arriba, con dos parpadeos y un clic cada una', () => {
+const ORDER = ['shins', 'thighs', 'pelvis', 'sleeves', 'torso', 'head'];
+test('cada parte aparece, parpadea dos veces y desaparece, de abajo arriba, sin dejar nada en pantalla', () => {
+    assert.deepEqual(Object.keys(STAGES), ORDER);
+    assert.deepEqual(Object.values(STAGES).flat().sort(), Object.keys(PARTS).sort());
     for (const ms of [16, 33, 170]) { // también en equipos lentos
-        const reveal = createReveal(), clicks = [], offs = {}, was = {};
-        for (let now = 0; now < 12000; now += ms) {
-            const { shows, blinking, locked } = reveal(ZONES, now), on = UPWARD.filter(shows);
-            if (locked) clicks.push(locked);
-            // Lo que ya está fijo no se apaga y solo hay una zona entrando
-            assert.ok(on.every((zone) => clicks.includes(zone) || zone === blinking));
-            assert.ok(clicks.every((zone) => on.includes(zone)));
-            for (const zone of ZONES) {
-                if (was[zone] && !shows(zone)) offs[zone] = (offs[zone] ?? 0) + 1;
-                was[zone] = shows(zone);
-            }
+        const reveal = createReveal(), order = [], times = {};
+        let was = null, quiet = 0;
+        for (let now = 0; now < 20000; now += ms) {
+            const { stage, lit, began } = reveal(ORDER, () => true, now);
+            if (began) order.push(began);
+            if (lit && was !== stage) times[stage] = (times[stage] ?? 0) + 1;
+            was = lit ? stage : null;
+            quiet = lit ? 0 : quiet + ms;
         }
-        assert.deepEqual(clicks, ['legs', 'pelvis', 'arms', 'torso', 'head']);
-        assert.deepEqual(offs, { legs: 2, pelvis: 2, arms: 2, torso: 2, head: 2 });
+        assert.deepEqual(order, ORDER);
+        assert.deepEqual(times, Object.fromEntries(ORDER.map((id) => [id, 3])));
+        assert.ok(quiet > 8000);
     }
 });
-test('un despiste no repite la entrada, y solo entra lo que se ve', () => {
-    const reveal = createReveal(), clicks = [];
+test('no aparece hasta estar bien definida, y espera su turno', () => {
+    const reveal = createReveal(), order = [];
     let now = 0;
-    const play = (zones, ms) => { for (let t = 0; t < ms; t += 16) { const { locked } = reveal(zones, (now += 16)); if (locked) clicks.push(locked); } };
-    play(['head', 'torso'], 2000);
-    play([], 1000);
-    play(['head', 'torso'], 2000);
-    assert.deepEqual(clicks, ['torso', 'head']);
-    play(['head', 'torso', 'arms'], 1000);
-    assert.deepEqual(clicks, ['torso', 'head', 'arms']);
-    play([], 3000);
-    play(['head'], 1000);
-    assert.deepEqual(clicks, ['torso', 'head', 'arms', 'head']);
+    const play = (visible, ready, ms) => { for (let t = 0; t < ms; t += 16) { const { began } = reveal(visible, (id) => ready.includes(id), (now += 16)); if (began) order.push(began); } };
+    play(['torso', 'head'], ['head'], 2000);
+    assert.deepEqual(order, []);
+    play(['torso', 'head'], ['torso', 'head'], 3000);
+    assert.deepEqual(order, ['torso', 'head']);
+    play([], [], 1000); // un despiste no la repite
+    play(['torso', 'head'], ['torso', 'head'], 2000);
+    assert.equal(order.length, 2);
+    play([], [], 3000); // si se va, a la vuelta se mide otra vez
+    play(['head'], ['head'], 1000);
+    assert.deepEqual(order, ['torso', 'head', 'head']);
+});
+test('bien definida: la misma forma en tres análisis, aunque la persona se mueva', () => {
+    const settle = createSettle(), whole = meshOf(...figure());
+    const moved = (dx, grow = 1) => ({ torso: whole.torso.map(({ a, b, on }) => ({ a: { x: a.x * grow + dx, y: a.y }, b: { x: b.x * grow + dx, y: b.y }, on })) });
+    assert.equal(settle(moved(0), 0)('torso'), false);
+    assert.equal(settle(moved(0.05), 100)('torso'), false);
+    assert.equal(settle(moved(0.1), 200)('torso'), true);
+    assert.equal(settle(moved(0, 1.6), 300)('torso'), false); // cambia de forma: vuelve a esperar
+    assert.equal(settle(moved(0, 1.6), 300)('head'), false);
+    for (let i = 0; i < 24; i++) settle(moved(0, 1 + (i % 2)), 400 + i * 100);
+    assert.equal(settle(moved(0), 2900)('torso'), true); // no para quieto: no se espera más
 });
 test('de perfil, la malla cubre la cabeza entera', () => {
     const [points, mask] = figure();
     for (const [i, x] of [[0, 113], [2, 111], [5, 111], [7, 100], [8, 100], [9, 111], [10, 111]]) points[i] = { ...points[i], x: x / W };
     const row = meshOf(points, mask).head[4];
     assert.ok(Math.abs(span(row) - 30) <= 3, `cabeza ${span(row)}`);
+});
+test('el respaldo de la silla no cuenta como cabeza', () => {
+    const [points, mask] = figure(), alone = meshOf(points, mask).head;
+    for (let y = 4; y < 72; y++) mask.data.fill(1, y * W + 66, y * W + 134);
+    const { head } = meshOf(points, mask);
+    assert.ok(Math.abs(span(head[4]) - span(alone[4])) <= 8, `ancho ${span(head[4])}`);
+    assert.ok(span(head[0]) < span(head[4]) * 0.8, `arriba ${span(head[0])}`);
+    assert.ok(Math.min(head[0].a.y, head[0].b.y) * H > 10, `alto ${head[0].a.y * H}`);
 });
 test('el brazo pegado al cuerpo y el torso no se pisan', () => {
     const [points, mask] = figure();

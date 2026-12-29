@@ -42,10 +42,11 @@ test('los niveles aclaran una escena oscura y respetan una normal', () => {
     const black = levelsOf(new Uint8ClampedArray(400));
     assert.ok(black.high - black.low >= 0.35 - 1e-9);
 });
-test('lo dudoso se rotula si se repite, pero nunca como humano', () => {
+test('solo una máquina dudosa se rotula si se repite, nunca un humano ni otra cosa', () => {
     assert.ok(believe('oven', 0.62, 1));
-    assert.equal(believe('oven', 0.44, 3), false);
-    assert.ok(believe('oven', 0.44, 4));
+    assert.equal(believe('oven', 0.44, 3, true), false);
+    assert.ok(believe('oven', 0.44, 4, true));
+    assert.equal(believe('surfboard', 0.44, 50), false);
     assert.equal(believe('person', 0.44, 50), false);
     assert.equal(believe('person', 0.8, 1), false);
     assert.ok(believe('person', 0.6, 2));

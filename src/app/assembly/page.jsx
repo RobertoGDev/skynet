@@ -196,7 +196,7 @@ function Workshop({ first, entry, x, language, onLeave, onAgain }) {
         play('powerdown');
         later(() => play('zap', { volume: 0.7 }), IGNITION.first * 1000);
         later(() => play('boom'), IGNITION.second * 1000);
-        later(() => language === 'es' && say('online'), IGNITION.second * 1000 + 700);
+        later(() => language === 'es' && say(model.id === 'tx' ? 'online' : 'online-t800'), IGNITION.second * 1000 + 700);
         later(() => play('powerup'), IGNITION.stand * 1000);
         later(() => setShowEnd(true), IGNITION.stand * 1000 + 6500);
     };

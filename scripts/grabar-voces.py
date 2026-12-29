@@ -1,8 +1,8 @@
 """Graba las frases fijas de Skynet con la voz del servicio TTS.
 
 Uso: python scripts/grabar-voces.py ../tts-backend public/audio/voice [nombre ...]
-Sin nombres las graba todas. Con un .json ([[nombre, ánimo, frase], ...]) graba las suyas:
-node scripts/frases-vision.mjs > frases.json
+Sin nombres las graba todas. Con un .json ([[nombre, ánimo, frase], ...]) graba las suyas.
+Las del Terminator van con otra voz: scripts/voz-terminator.py
 """
 import json
 import os

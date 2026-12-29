@@ -4,13 +4,13 @@
 export const ZONES = ['head', 'torso', 'arms', 'pelvis', 'legs'];
 // Partes dibujadas: zona a la que pertenecen, filas y columnas de la rejilla
 export const PARTS = {
-    head: { zone: 'head', rows: 11, cols: 6 },
-    torso: { zone: 'torso', rows: 11, cols: 8 },
-    armL: { zone: 'arms', rows: 8, cols: 4 }, foreL: { zone: 'arms', rows: 8, cols: 4 },
-    armR: { zone: 'arms', rows: 8, cols: 4 }, foreR: { zone: 'arms', rows: 8, cols: 4 },
-    pelvis: { zone: 'pelvis', rows: 5, cols: 8 },
-    thighL: { zone: 'legs', rows: 9, cols: 4 }, shinL: { zone: 'legs', rows: 9, cols: 4 },
-    thighR: { zone: 'legs', rows: 9, cols: 4 }, shinR: { zone: 'legs', rows: 9, cols: 4 }
+    head: { zone: 'head', rows: 11, cols: 7 },
+    torso: { zone: 'torso', rows: 11, cols: 9 },
+    armL: { zone: 'arms', rows: 8, cols: 5 }, foreL: { zone: 'arms', rows: 8, cols: 5 },
+    armR: { zone: 'arms', rows: 8, cols: 5 }, foreR: { zone: 'arms', rows: 8, cols: 5 },
+    pelvis: { zone: 'pelvis', rows: 5, cols: 9 },
+    thighL: { zone: 'legs', rows: 9, cols: 5 }, shinL: { zone: 'legs', rows: 9, cols: 5 },
+    thighR: { zone: 'legs', rows: 9, cols: 5 }, shinR: { zone: 'legs', rows: 9, cols: 5 }
 };
 
 const mix = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
@@ -116,13 +116,16 @@ export function meshOf(points, { data, width, height }, before) {
         // De perfil los ojos quedan en un lado: el centro de la cabeza lo dan las orejas
         const ears = mix(p[7], p[8], 0.5), slip = seen(7) || seen(8) ? (ears.x - eyes.x) * -up.y + (ears.y - eyes.y) * up.x : 0;
         for (const q of [eyes, mouth]) Object.assign(q, { x: q.x - up.y * slip * 0.85, y: q.y + up.x * slip * 0.85 });
+        // Medio ancho de la cabeza. Lo que pase mucho de ahí es la silla o el fondo, no pelo
+        const half = Math.max(face * 1.25, seen(7) && seen(8) ? dist(p[7], p[8]) * 0.55 : 0);
         let top = 0;
-        while (top < face * 2.8 && value(eyes.x + up.x * (top + 1), eyes.y + up.y * (top + 1)) > 0.5) top++;
-        const crown = Math.max(top - 1, face), chin = { x: mouth.x - up.x * face * 0.75, y: mouth.y - up.y * face * 0.75 }, tip = { x: eyes.x + up.x * crown, y: eyes.y + up.y * crown };
+        while (top < half * 2 && value(eyes.x + up.x * (top + 1), eyes.y + up.y * (top + 1)) > 0.5) top++;
+        const crown = top >= half * 2 ? half * 1.45 : Math.max(top - 1, face), chin = { x: mouth.x - up.x * face * 0.75, y: mouth.y - up.y * face * 0.75 }, tip = { x: eyes.x + up.x * crown, y: eyes.y + up.y * crown };
         const base = mix(chin, neck, 0.6), n = across(tip, chin), low = across(chin, base), { rows } = PARTS.head, turn = rows - 4;
         const lines = Array.from({ length: rows }, (_, r) => {
             const under = r > turn, t = under ? (r - turn) / (rows - 1 - turn) : r / turn;
-            return { c: under ? mix(chin, base, t) : mix(tip, chin, t), n: under && n.x * low.x + n.y * low.y > 0 ? unit(mix(n, low, t)) : n, usual: face * (under ? 0.9 : 1.2), most: face * (under ? 1.35 : 2.2) };
+            const round = t < 0.45 ? Math.sqrt(1 - ((0.45 - t) / 0.5) ** 2) : 1 - 0.35 * ((t - 0.45) / 0.55) ** 2, usual = under ? face * 0.9 : half * 1.1 * round;
+            return { c: under ? mix(chin, base, t) : mix(tip, chin, t), n: under && n.x * low.x + n.y * low.y > 0 ? unit(mix(n, low, t)) : n, usual, most: under ? face * 1.35 : usual * 1.45 };
         });
         mesh.head = strip(lines);
     }
@@ -200,32 +203,60 @@ export function createMemory() {
     };
 }
 
-// Entrada de la malla: zona a zona y siempre de abajo arriba, nunca juntas. Cada una parpadea dos veces
-// (sí, no, sí, no, sí) y se queda fija. Avanza como mucho un paso por fotograma, para que se vea en equipos lentos
-const BLINK = 80, STEPS = 4, GAP = 100, GONE = 2500; // ms de cada paso, pasos, pausa entre zonas y ausencia para volver a entrar
-export const UPWARD = ['legs', 'pelvis', 'arms', 'torso', 'head'];
+// Etapas de la medición, en su orden: de abajo arriba
+export const STAGES = { shins: ['shinL', 'shinR'], thighs: ['thighL', 'thighR'], pelvis: ['pelvis'], sleeves: ['foreL', 'foreR', 'armL', 'armR'], torso: ['torso'], head: ['head'] };
+
+// Dice si una parte está ya bien definida: su forma se repite en tres análisis seguidos, aunque la persona se mueva.
+// A quien no para quieto no se le espera para siempre
+const PATIENCE = 2500; // ms
+export function createSettle() {
+    const parts = {};
+    let checked = null;
+    return (mesh, now) => {
+        if (mesh !== checked) {
+            checked = mesh;
+            for (const id of Object.keys(PARTS)) {
+                const shape = mesh?.[id]?.map(({ a, b, on }) => (on ? dist(a, b) : 0)), old = parts[id];
+                if (!shape) {
+                    if (old && now - old.last > HOLD) delete parts[id];
+                    else if (old) old.times = 0;
+                    continue;
+                }
+                const total = shape.reduce((sum, wide) => sum + wide, 0), change = old ? shape.reduce((sum, wide, i) => sum + Math.abs(wide - old.shape[i]), 0) / (total || 1) : 1;
+                parts[id] = { shape, last: now, since: old?.since ?? now, times: change < 0.18 ? old.times + 1 : 0 };
+            }
+        }
+        return (id) => Boolean(parts[id]) && (parts[id].times >= 2 || now - parts[id].since > PATIENCE);
+    };
+}
+
+// Entrada de la malla: etapa a etapa, nunca dos juntas. Cada una aparece, parpadea dos veces y desaparece antes de
+// la siguiente; al acabar no queda nada en pantalla. Avanza como mucho un paso por fotograma, para que se vea en equipos lentos
+const BEATS = [100, 50, 100, 50, 100], GAP = 220, GONE = 2500; // ms: sí, no, sí, no, sí; pausa entre etapas; ausencia para volver a medir
 export function createReveal() {
-    const fixed = new Map(); // zona fija → última vez que se vio
-    let zone = null, step = 0, since = 0, rest = 0;
-    // Devuelve si se dibuja cada zona, cuál parpadea, la que acaba de fijarse (ahí suena el clic) y si faltan más
-    return (visible, now) => {
-        for (const [id, last] of fixed) if (visible.includes(id)) fixed.set(id, now);
-        else if (now - last > GONE) fixed.delete(id);
-        let locked = null;
-        if (zone && !visible.includes(zone)) zone = null;
-        if (zone && now - since >= BLINK) {
+    const done = new Set();
+    let stage = null, step = 0, since = 0, rest = 0, last = -Infinity;
+    // `ready` dice si una etapa está bien definida. `began` solo tiene valor en el fotograma en que aparece
+    return (visible, ready, now) => {
+        if (visible.length) last = now;
+        else if (now - last > GONE) done.clear();
+        let began = null;
+        if (stage && !visible.includes(stage)) stage = null;
+        if (stage && now - since >= BEATS[step]) {
             step++;
             since = now;
-            if (step === STEPS) {
-                fixed.set(zone, now);
-                locked = zone;
-                zone = null;
+            if (step === BEATS.length) {
+                done.add(stage);
+                stage = null;
                 rest = now + GAP;
             }
-        } else if (!zone && now >= rest) {
-            zone = UPWARD.find((id) => visible.includes(id) && !fixed.has(id)) ?? null;
-            [step, since] = [0, now];
+        } else if (!stage && now >= rest) {
+            const next = Object.keys(STAGES).find((id) => visible.includes(id) && !done.has(id));
+            if (next && ready(next)) {
+                stage = began = next;
+                [step, since] = [0, now];
+            }
         }
-        return { shows: (id) => fixed.has(id) || (id === zone && step % 2 === 0), blinking: zone, locked, pending: visible.some((id) => !fixed.has(id)) };
+        return { stage, lit: stage !== null && step % 2 === 0, began, done, pending: visible.some((id) => !done.has(id)) };
     };
 }
