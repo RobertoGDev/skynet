@@ -6,18 +6,9 @@ import { useSession } from 'next-auth/react';
 import SoundGate from '../components/SoundGate';
 import { isAwake, play, setAmbience, setEnabled, setIntro, stopLoop, unlock } from '../audio/engine';
 
-const KEY = 'skynet-sound';
-const MUTED = 'skynet-sound-muted'; // eligió entrar sin sonido en esta pestaña
+const MUTED = 'skynet-sound-muted'; // sin sonido en esta pestaña; cada visita nueva empieza con sonido
 const ENTRANCES = ['/', '/login'];
 const AudioState = createContext(null);
-
-function savedChoice() {
-    try {
-        return localStorage.getItem(KEY) !== 'off';
-    } catch {
-        return true;
-    }
-}
 
 function mutedHere() {
     try {
@@ -27,9 +18,18 @@ function mutedHere() {
     }
 }
 
+function remember(on) {
+    try {
+        if (on) sessionStorage.removeItem(MUTED);
+        else sessionStorage.setItem(MUTED, 'yes');
+    } catch {
+        // Sin almacenamiento la elección dura lo que la página
+    }
+}
+
 export function AudioProvider({ children }) {
     // Solo se monta en el navegador (LanguageProvider espera al cliente)
-    const [isPlaying, setIsPlaying] = useState(savedChoice);
+    const [isPlaying, setIsPlaying] = useState(() => !mutedHere());
     const { status } = useSession();
     const path = usePathname();
     // En la entrada se pregunta por el sonido y no se monta la página hasta tener respuesta.
@@ -38,12 +38,7 @@ export function AudioProvider({ children }) {
     const asking = !answered && ENTRANCES.includes(path) && !isAwake();
 
     const choose = (on) => {
-        try {
-            localStorage.setItem(KEY, on ? 'on' : 'off');
-            if (!on) sessionStorage.setItem(MUTED, 'yes');
-        } catch {
-            // Sin almacenamiento la elección dura lo que la pestaña
-        }
+        remember(on);
         setEnabled(on);
         unlock();
         setIsPlaying(on);
@@ -88,11 +83,7 @@ export function AudioProvider({ children }) {
         () => ({
             isPlaying,
             toggleAudio() {
-                try {
-                    localStorage.setItem(KEY, isPlaying ? 'off' : 'on');
-                } catch {
-                    // Sin almacenamiento la elección dura lo que la pestaña
-                }
+                remember(!isPlaying);
                 setIsPlaying(!isPlaying);
             }
         }),
