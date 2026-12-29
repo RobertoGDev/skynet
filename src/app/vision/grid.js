@@ -22,6 +22,8 @@ export function createGrid(g) {
                 moved = now;
             }
             for (const zone of ZONES) heat[zone] = (heat[zone] ?? 0) + ((zone === active ? 1 : 0) - (heat[zone] ?? 0)) * (1 - Math.exp(-ms / 180));
+            // Punto más alto del cuerpo, para rotularlo
+            const crown = Object.values(mesh).flatMap(({ rows }) => rows.filter((r) => r.on).flatMap((r) => [at(r.a), at(r.b)])).reduce((m, p) => (p.y < m.y ? p : m));
             let mark = null;
             g.lineJoin = 'round';
             for (const [id, { rows, alpha }] of Object.entries(mesh)) {
@@ -72,7 +74,7 @@ export function createGrid(g) {
                     if (!mark || right.x > mark.x) mark = right;
                 }
             }
-            return { cover, shown, active, mark, blinking: blinking !== null, pending, locked: locked !== null };
+            return { cover, shown, crown, active, mark, blinking: blinking !== null, pending, locked: locked !== null };
         }
     };
 }

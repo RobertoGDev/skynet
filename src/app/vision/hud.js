@@ -1,6 +1,6 @@
-import { KINDS, SIGNS, THINGS, nameOf } from '../../lib/vision/catalog.js';
+import { KINDS, SIGNS, THINGS, isMachine, nameOf } from '../../lib/vision/catalog.js';
 import { LEVELS } from '../../lib/vision/threat.js';
-import { HUMAN, SURE } from '../../lib/vision/trust.js';
+import { HUMAN, believe } from '../../lib/vision/trust.js';
 import { place } from './film';
 import { createGrid } from './grid';
 
@@ -26,7 +26,7 @@ export function createHud(canvas, language, x) {
     const g = canvas.getContext('2d');
     const tracks = new Map(); // objetos seguidos: suaviza el recuadro y recuerda desde cuándo se ven
     const grid = createGrid(g);
-    let serial = 0, feed = [], fed = 0;
+    let serial = 0, listed = null, feed = [], fed = 0;
     const number = new Intl.NumberFormat(language, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
     const font = (px, bold) => (g.font = `${bold ? 700 : 500} ${px}px Saira, sans-serif`);
@@ -40,6 +40,13 @@ export function createHud(canvas, language, x) {
         }
         g.fillStyle = color;
         g.fillText(text, x0, y0);
+    };
+    // Rótulo macizo que dice de un vistazo qué es: claro para los humanos y rojo para las máquinas
+    const tag = (text, px, x0, y0, back, w, pad) => {
+        font(px, true);
+        const left = Math.max(pad, Math.min(x0, w - pad - g.measureText(text).width - px * 0.4));
+        write(text, px, left, y0, { color: '#1c0000', bold: true, back });
+        return left;
     };
     const fit = (text, wide) => {
         const rows = [];
@@ -65,20 +72,20 @@ export function createHud(canvas, language, x) {
     };
 
     function follow(things, now) {
-        const free = new Set(tracks.keys());
+        const free = new Set(tracks.keys()), again = things !== listed; // la misma lista no cuenta dos veces
+        listed = things;
         for (const t of things) {
             const cx = t.box.x + t.box.w / 2, cy = t.box.y + t.box.h / 2;
             const id = [...free].find((k) => {
                 const o = tracks.get(k);
                 return o.label === t.label && Math.hypot(o.box.x + o.box.w / 2 - cx, o.box.y + o.box.h / 2 - cy) < Math.max(t.box.w, t.box.h) * 0.6;
             });
-            // Para aparecer hay que verse claro; para seguir basta con menos. Así lo dudoso no entra y sale
-            if (id === undefined && t.score < SURE) continue;
-            if (id === undefined) tracks.set(++serial, { ...t, box: { ...t.box }, goal: t.box, since: now, last: now });
-            else {
-                free.delete(id);
-                Object.assign(tracks.get(id), { goal: t.box, score: t.score, last: now });
-            }
+            if (id === undefined) tracks.set(++serial, { ...t, box: { ...t.box }, goal: t.box, since: now, last: now, times: 0, sure: false });
+            const o = tracks.get(id ?? serial);
+            free.delete(id);
+            Object.assign(o, { goal: t.box, score: t.score, last: now, times: o.times + (again ? 1 : 0) });
+            // Para aparecer hay que convencer; para seguir basta con menos. Así lo dudoso no entra y sale
+            if (!o.sure && believe(t.label, t.score, o.times)) Object.assign(o, { sure: true, since: now });
         }
     }
 
@@ -108,12 +115,15 @@ export function createHud(canvas, language, x) {
                     continue;
                 }
                 for (const key of ['x', 'y', 'w', 'h']) t.box[key] += (t.goal[key] - t.box[key]) * 0.25;
+                if (!t.sure) continue;
                 const human = t.label === 'person';
-                if (human && (seen.faces.length || figure)) continue; // la cara o la malla ya marcan al humano
-                const b = boxAt(t.box), rule = THINGS[t.label], weapon = rule?.kind === 'weapon', age = now - t.since;
+                const b = boxAt(t.box), holds = (p) => p.x > b.x && p.x < b.x + b.w && p.y > b.y - b.h * 0.15 && p.y < b.y + b.h;
+                // La cara o la malla ya marcan a ese humano; a los demás, no
+                if (human && (seen.faces.some(({ box }) => holds(at({ x: box.x + box.w / 2, y: box.y + box.h / 2 }))) || (figure && holds(figure.crown)))) continue;
+                const machine = isMachine(t.label), rule = THINGS[t.label], weapon = rule?.kind === 'weapon', age = now - t.since;
                 g.strokeStyle = weapon ? INK : HOT;
                 corners(b, Math.min(b.w, b.h, 90 * k) * 0.22, weapon ? 3 * k : 1.6 * k);
-                const tx = Math.max(pad, Math.min(b.x + 6 * k, w - 170 * k)), ty = Math.max(roof, Math.min(b.y + body * 1.5, ground));
+                let tx = Math.max(pad, Math.min(b.x + 6 * k, w - 170 * k)), ty = Math.max(roof, Math.min(b.y + body * 1.5, ground));
                 if (age < 750) {
                     write(`${x.scan} ${still ? '' : hex(now * 7919 + id * 104729, 4)}`, body * 0.9, tx, ty, { color: DIM, back: BACK });
                     continue;
@@ -122,8 +132,10 @@ export function createHud(canvas, language, x) {
                     t.named = true;
                     named.push(t.label);
                 }
-                write(nameOf(t.label, language).toUpperCase(), body * 1.1, tx, ty, { bold: true, back: BACK });
-                write(`${human ? x.match : (KINDS[language] ?? KINDS.es)[rule?.kind ?? 'item']} ${Math.round(t.score * 100)}%`, body * 0.88, tx, ty + body * 1.45, { color: weapon ? INK : DIM, back: BACK });
+                const kinds = KINDS[language] ?? KINDS.es, name = nameOf(t.label, language);
+                if (human || machine) tx = tag((human ? kinds.human : `${kinds.ally}: ${name}`).toUpperCase(), body * 1.1, tx, ty, human ? INK : HOT, w, pad);
+                else write(name.toUpperCase(), body * 1.1, tx, ty, { bold: true, back: BACK });
+                write(`${human || machine ? x.match : kinds[rule?.kind ?? 'item']} ${Math.round(t.score * 100)}%`, body * 0.88, tx, ty + body * 1.45, { color: weapon ? INK : DIM, back: BACK });
                 const note = rule?.kind === 'obstacle' && t.box.w * t.box.h > 0.3 ? x.obstacle : rule?.note?.[language === 'en' ? 1 : 0];
                 if (note) write(note, body * 0.88, tx, ty + body * 2.8, { color: INK, back: BACK });
             }
@@ -148,8 +160,11 @@ export function createHud(canvas, language, x) {
                     g.arc(cx, cy, r, spin + (i * Math.PI) / 2, spin + (i * Math.PI) / 2 + 0.7);
                     g.stroke();
                 }
-                write(`${x.human} ≈ ${number.format(metres(face))} m`, body, Math.max(pad, Math.min(frame.x, w - 150 * k)), Math.max(roof, frame.y - body * 0.7), { bold: true, back: BACK });
+                tag(`${x.human.toUpperCase()} ≈ ${number.format(metres(face))} m`, body * 1.1, frame.x, Math.max(roof, frame.y - body * 0.7), INK, w, pad);
             }
+
+            // Sin la cara a la vista, el rótulo va sobre la malla
+            if (figure && !target) tag(x.human.toUpperCase(), body * 1.1, figure.crown.x - body * 2, Math.max(roof, figure.crown.y - body), INK, w, pad);
 
             // Manos: esqueleto de la mano y nombre del gesto
             for (const [i, hand] of seen.hands.entries()) {

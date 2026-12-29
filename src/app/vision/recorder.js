@@ -22,6 +22,7 @@ export function createRecorder(width, height, onEnd) {
     const g = canvas.getContext('2d', { alpha: false });
     const sound = tapSound(), picture = canvas.captureStream(30);
     const chunks = [], from = performance.now();
+    const repair = import('../../lib/vision/whole.js').catch(() => null); // se pide ya, por si luego no hay red
     let painted = 0, timer = 0, dropped = false, broken = false;
     const release = () => {
         clearTimeout(timer);
@@ -34,11 +35,14 @@ export function createRecorder(width, height, onEnd) {
         tape = new MediaRecorder(new MediaStream([...picture.getVideoTracks(), ...(sound?.stream.getAudioTracks() ?? [])]), { mimeType, videoBitsPerSecond: 5e6, audioBitsPerSecond: 128e3 });
         tape.ondataavailable = ({ data }) => data.size && chunks.push(data);
         tape.onerror = () => (broken = true); // después siempre llega onstop
-        tape.onstop = () => {
+        tape.onstop = async () => {
             release();
             if (dropped) return;
-            const type = (tape.mimeType || mimeType).split(';')[0];
-            onEnd(broken || !chunks.length ? null : { blob: new Blob(chunks, { type }), type, width: w, height: h, seconds: (performance.now() - from) / 1000 });
+            const type = (tape.mimeType || mimeType).split(';')[0], seconds = (performance.now() - from) / 1000;
+            if (broken || !chunks.length) return onEnd(null);
+            const raw = new Blob(chunks, { type }), tool = await repair;
+            const blob = await tool?.wholeVideo(raw, type).catch((problem) => console.error('Vídeo entero:', problem));
+            if (!dropped) onEnd({ blob: blob ?? raw, type, width: w, height: h, seconds });
         };
         tape.start();
     } catch (problem) {

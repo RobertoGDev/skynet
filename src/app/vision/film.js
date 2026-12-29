@@ -12,19 +12,20 @@ float grain(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.54
 void main() {
   vec2 s = vec2(mirror > 0.5 ? 1.0 - v.x : v.x, 1.0 - v.y);
   float band = step(0.94, grain(vec2(floor(v.y * 26.0), floor(time * 7.0)))) * slip;
-  s.x += band * 0.025;
+  s.x += band * 0.006;
   vec2 p = (s - 0.5) * crop + 0.5;
   float l = grey(p);
   float edge = abs(l - grey(p + vec2(px.x, 0.0))) + abs(l - grey(p + vec2(0.0, px.y)));
   // El borde débil es ruido del sensor: solo se marca el que destaca
-  l = smoothstep(0.03, 0.92, clamp((l - low) / (high - low), 0.0, 1.0) * 0.9 + max(edge - 0.05, 0.0) * 1.5);
+  l = clamp((l - low) / (high - low), 0.0, 1.0) * 0.92 + max(edge - 0.05, 0.0) * 0.7;
+  l = mix(l, smoothstep(0.03, 0.95, l), 0.45); // algo de contraste, sin perder los medios tonos de una cara
   vec3 c = mix(vec3(0.045, 0.0, 0.0), vec3(0.84, 0.045, 0.018), l);
   c = mix(c, vec3(1.0, 0.55, 0.42), smoothstep(0.8, 1.0, l) * 0.62);
-  c *= 0.86 + 0.14 * sin(v.y * rows * 3.14159);
-  c += (grain(v + fract(time)) - 0.5) * 0.075;
-  c += vec3(0.1, 0.0, 0.0) * smoothstep(0.02, 0.0, abs(v.y - (1.0 - fract(time * 0.16))));
+  c *= 0.95 + 0.05 * sin(v.y * rows * 3.14159);
+  c += (grain(v + fract(time)) - 0.5) * 0.025;
+  c += vec3(0.05, 0.0, 0.0) * smoothstep(0.02, 0.0, abs(v.y - (1.0 - fract(time * 0.16))));
   float far = distance(v, vec2(0.5));
-  c *= 1.0 - smoothstep(0.38, 0.85, far) * 0.75;
+  c *= 1.0 - smoothstep(0.38, 0.85, far) * 0.45;
   c += vec3(0.32, 0.0, 0.0) * heat * smoothstep(0.3, 0.75, far);
   gl_FragColor = vec4(c, 1.0);
 }`;

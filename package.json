@@ -21,6 +21,7 @@
     "better-sqlite3": "^11.9.1",
     "date-fns": "^4.1.0",
     "leaflet": "^1.9.4",
+    "mediabunny": "^1.66.8",
     "next": "16.5.3",
     "next-auth": "^4.24.13",
     "openai": "^6.15.0",

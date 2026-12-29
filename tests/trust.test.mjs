@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { boxOf, createTrust, levelsOf } from '../src/lib/vision/trust.js';
+import { believe, boxOf, createTrust, levelsOf } from '../src/lib/vision/trust.js';
 
 const body = [[0.3, 0.4], [0.6, 0.4], [0.3, 0.5], [0.6, 0.5]].map(([x, y]) => ({ x, y, visibility: 0.9 }));
 const here = { x: 0.25, y: 0.35, w: 0.4, h: 0.3 }, away = { x: 0, y: 0.8, w: 0.2, h: 0.2 };
@@ -41,4 +41,12 @@ test('los niveles aclaran una escena oscura y respetan una normal', () => {
     assert.ok(normal.low < 0.03 && normal.high > 0.94);
     const black = levelsOf(new Uint8ClampedArray(400));
     assert.ok(black.high - black.low >= 0.35 - 1e-9);
+});
+test('lo dudoso se rotula si se repite, pero nunca como humano', () => {
+    assert.ok(believe('oven', 0.62, 1));
+    assert.equal(believe('oven', 0.44, 3), false);
+    assert.ok(believe('oven', 0.44, 4));
+    assert.equal(believe('person', 0.44, 50), false);
+    assert.equal(believe('person', 0.8, 1), false);
+    assert.ok(believe('person', 0.6, 2));
 });

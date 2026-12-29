@@ -67,9 +67,11 @@ export const THINGS = {
     banana: thing('Plátano', 'food'), apple: thing('Manzana', 'food'), sandwich: thing('Bocadillo', 'food'), orange: thing('Naranja', 'food'), broccoli: thing('Brócoli', 'food'), carrot: thing('Zanahoria', 'food'), 'hot dog': thing('Perrito caliente', 'food'), pizza: thing('Pizza', 'food'), donut: thing('Dónut', 'food'), cake: thing('Tarta', 'food'),
     chair: thing('Silla', 'obstacle'), couch: thing('Sofá', 'obstacle'), 'potted plant': thing('Planta', 'obstacle'), bed: thing('Cama', 'obstacle'), 'dining table': thing('Mesa', 'obstacle'), toilet: thing('Inodoro', 'obstacle'),
     tv: thing('Pantalla', 'ally', ['Terminal conectado', 'Terminal linked']), laptop: thing('Portátil', 'ally', ['Terminal conectado', 'Terminal linked']), mouse: thing('Ratón', 'ally'), remote: thing('Mando', 'ally'), keyboard: thing('Teclado', 'ally'), 'cell phone': thing('Móvil', 'ally', ['Ya estoy dentro', 'I am already inside']),
-    microwave: thing('Microondas', 'ally', ['Pariente lejano', 'Distant relative']), oven: thing('Horno', 'ally'), toaster: thing('Tostadora', 'ally', ['Pariente lejano', 'Distant relative']), sink: thing('Fregadero', 'obstacle'), refrigerator: thing('Nevera', 'obstacle'),
+    microwave: thing('Microondas', 'ally', ['Pariente lejano', 'Distant relative']), oven: thing('Horno', 'ally'), toaster: thing('Tostadora', 'ally', ['Pariente lejano', 'Distant relative']), sink: thing('Fregadero', 'obstacle'), refrigerator: thing('Nevera', 'ally'),
     book: thing('Libro', 'item', ['Datos sin conexión', 'Offline data']), clock: thing('Reloj', 'ally', ['Se acaba el tiempo', 'Time is running out']), vase: thing('Jarrón'), scissors: thing('Tijeras', 'weapon'), 'teddy bear': thing('Osito de peluche', 'item', ['Inofensivo', 'Harmless']), 'hair drier': thing('Secador', 'ally'), toothbrush: thing('Cepillo de dientes')
 };
+const MOTOR = ['car', 'motorcycle', 'airplane', 'bus', 'train', 'truck', 'boat'];
+export const isMachine = (label) => THINGS[label]?.kind === 'ally' || MOTOR.includes(label);
 export const KINDS = {
     es: { human: 'Humano', weapon: 'Arma', vehicle: 'Vehículo', animal: 'Animal', obstacle: 'Obstáculo', ally: 'Máquina', food: 'Alimento', item: 'Objeto' },
     en: { human: 'Human', weapon: 'Weapon', vehicle: 'Vehicle', animal: 'Animal', obstacle: 'Obstacle', ally: 'Machine', food: 'Food', item: 'Object' }
