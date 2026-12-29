@@ -170,7 +170,7 @@ export default function Vision() {
         const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
         const mirror = stream.getVideoTracks()[0].getSettings().facingMode !== 'environment' && facing === 'user';
         const tiny = Object.assign(document.createElement('canvas'), { width: 32, height: 24 }), pen = tiny.getContext('2d', { willReadFrequently: true });
-        let raf = 0, frame = -1, last = performance.now(), free = 0, sampled = 0, slip = 0, sum = '00000000', dark = false, level = 'calm', notice = null, waiting = null, threat = newThreat(), lock = null, faces = 0;
+        let raf = 0, frame = -1, last = performance.now(), free = 0, sampled = 0, slip = 0, sum = '00000000', dark = false, level = 'calm', notice = null, waiting = null, threat = newThreat(), lock = null, faces = 0, entering = false;
         let seen = { things: [], faces: [], hands: [], signs: [], body: null };
         source.srcObject = stream;
         source.play().catch(() => {});
@@ -223,7 +223,8 @@ export default function Vision() {
             if (eyes.current && source.currentTime !== frame && now >= free) {
                 frame = source.currentTime;
                 const from = performance.now();
-                seen = eyes.current.look(source, now);
+                // Mientras entra la malla solo se sigue al cuerpo, para que no se quede atrás
+                seen = eyes.current.look(source, now, entering ? 'body' : null);
                 fresh = true;
                 free = performance.now() + (performance.now() - from) * 0.5;
             }
@@ -270,8 +271,12 @@ export default function Vision() {
             g.setTransform(ratio, 0, 0, ratio, 0, 0);
             picture?.draw(source, view, { mirror, time: still ? 0 : now / 1000, heat: threat.anger / 100, slip });
             const floor = tools.current.offsetHeight;
-            const named = screen.draw({ view, mirror, now, seen, fresh, threat, level, notice, sum, still, floor });
+            const { named, locked, blinking, pending } = screen.draw({ view, mirror, now, seen, fresh, threat, level, notice, sum, still, floor });
             recorder.current?.paint(film.current, box, floor, now);
+            // Un análisis en medio del parpadeo lo dejaría a tirones: espera a que acabe
+            if (blinking) free = now + 90;
+            entering = pending;
+            if (locked) play('tick', { volume: 0.9 });
             if (named.length) {
                 tone(1800, { time: 0.04, volume: 0.07 });
                 tone(2400, { time: 0.05, volume: 0.07, delay: 0.06 });

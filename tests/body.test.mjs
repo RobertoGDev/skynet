@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PARTS, ZONES, coverOf, createMemory, meshOf } from '../src/lib/vision/body.js';
+import { PARTS, ZONES, UPWARD, coverOf, createMemory, createReveal, meshOf } from '../src/lib/vision/body.js';
 
 // Figura sintética de pie, de 200 x 300: rectángulos por zonas y los puntos de postura que importan
 const W = 200, H = 300;
@@ -10,7 +10,7 @@ function figure({ cut = H, hidden = [] } = {}) {
     box(85, 20, 115, 60); box(94, 60, 106, 70); box(70, 70, 130, 160); box(50, 72, 62, 150); box(138, 72, 150, 150); box(62, 72, 70, 84); box(130, 72, 138, 84); box(72, 160, 97, 280); box(103, 160, 128, 280); box(97, 160, 103, 170);
     const points = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, visibility: 0 }));
     const put = (i, x, y) => (points[i] = { x: x / W, y: y / H, visibility: hidden.includes(i) || y > cut ? 0.1 : 0.95 });
-    [[0, 100, 42], [2, 106, 36], [5, 94, 36], [9, 104, 48], [10, 96, 48], [11, 134, 76], [12, 66, 76], [13, 144, 112], [14, 56, 112], [15, 144, 146], [16, 56, 146], [23, 115, 155], [24, 85, 155], [25, 115, 215], [26, 85, 215], [27, 115, 274], [28, 85, 274]].forEach((q) => put(...q));
+    [[0, 100, 42], [2, 106, 36], [5, 94, 36], [7, 113, 38], [8, 87, 38], [9, 104, 48], [10, 96, 48], [11, 134, 76], [12, 66, 76], [13, 144, 112], [14, 56, 112], [15, 144, 146], [16, 56, 146], [23, 115, 155], [24, 85, 155], [25, 115, 215], [26, 85, 215], [27, 115, 274], [28, 85, 274]].forEach((q) => put(...q));
     return [points, { data, width: W, height: H }];
 }
 const kept = (mesh) => createMemory()(mesh, 0, 16);
@@ -91,4 +91,57 @@ test('mientras se vea su cara, la malla espera y la sigue', () => {
     assert.ok(Math.abs(parts.torso.rows[4].a.x - whole.torso[4].a.x - 0.1) < 0.01);
     play(null, 2000, {});
     assert.deepEqual(parts, {});
+});
+test('la malla entra zona a zona, de abajo arriba, con dos parpadeos y un clic cada una', () => {
+    for (const ms of [16, 33, 170]) { // también en equipos lentos
+        const reveal = createReveal(), clicks = [], offs = {}, was = {};
+        for (let now = 0; now < 12000; now += ms) {
+            const { shows, blinking, locked } = reveal(ZONES, now), on = UPWARD.filter(shows);
+            if (locked) clicks.push(locked);
+            // Lo que ya está fijo no se apaga y solo hay una zona entrando
+            assert.ok(on.every((zone) => clicks.includes(zone) || zone === blinking));
+            assert.ok(clicks.every((zone) => on.includes(zone)));
+            for (const zone of ZONES) {
+                if (was[zone] && !shows(zone)) offs[zone] = (offs[zone] ?? 0) + 1;
+                was[zone] = shows(zone);
+            }
+        }
+        assert.deepEqual(clicks, ['legs', 'pelvis', 'arms', 'torso', 'head']);
+        assert.deepEqual(offs, { legs: 2, pelvis: 2, arms: 2, torso: 2, head: 2 });
+    }
+});
+test('un despiste no repite la entrada, y solo entra lo que se ve', () => {
+    const reveal = createReveal(), clicks = [];
+    let now = 0;
+    const play = (zones, ms) => { for (let t = 0; t < ms; t += 16) { const { locked } = reveal(zones, (now += 16)); if (locked) clicks.push(locked); } };
+    play(['head', 'torso'], 2000);
+    play([], 1000);
+    play(['head', 'torso'], 2000);
+    assert.deepEqual(clicks, ['torso', 'head']);
+    play(['head', 'torso', 'arms'], 1000);
+    assert.deepEqual(clicks, ['torso', 'head', 'arms']);
+    play([], 3000);
+    play(['head'], 1000);
+    assert.deepEqual(clicks, ['torso', 'head', 'arms', 'head']);
+});
+test('de perfil, la malla cubre la cabeza entera', () => {
+    const [points, mask] = figure();
+    for (const [i, x] of [[0, 113], [2, 111], [5, 111], [7, 100], [8, 100], [9, 111], [10, 111]]) points[i] = { ...points[i], x: x / W };
+    const row = meshOf(points, mask).head[4];
+    assert.ok(Math.abs(span(row) - 30) <= 3, `cabeza ${span(row)}`);
+});
+test('el brazo pegado al cuerpo y el torso no se pisan', () => {
+    const [points, mask] = figure();
+    for (let y = 84; y < 150; y++) for (const [a, b] of [[62, 70], [130, 138]]) mask.data.fill(1, y * W + a, y * W + b);
+    const mesh = meshOf(points, mask), torso = mesh.torso[5], arm = mesh.armL[5];
+    const right = Math.max(torso.a.x, torso.b.x) * W, inner = Math.min(arm.a.x, arm.b.x) * W;
+    assert.ok(right > 122 && right < 142, `torso ${right}`);
+    assert.ok(Math.abs(right - inner) < 6, `torso ${right}, brazo ${inner}`);
+});
+test('las piernas juntas se reparten por el medio', () => {
+    const [points, mask] = figure();
+    for (let y = 160; y < 280; y++) mask.data.fill(1, y * W + 97, y * W + 103);
+    const { shinL, shinR } = meshOf(points, mask), edge = (row, pick) => pick(row.a.x, row.b.x) * W;
+    assert.ok(Math.abs(edge(shinL[4], Math.min) - 100) <= 2);
+    assert.ok(Math.abs(edge(shinR[4], Math.max) - 100) <= 2);
 });

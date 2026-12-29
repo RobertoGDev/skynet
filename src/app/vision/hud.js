@@ -80,7 +80,7 @@ export function createHud(canvas, language, x) {
     }
 
     return {
-        // `fresh`: hay detección nueva. Devuelve los objetos que se acaban de identificar, para el sonido
+        // `fresh`: hay detección nueva. Devuelve los objetos que se acaban de identificar y cómo va la entrada de la malla, para el sonido
         draw({ view, mirror, now, seen, fresh, threat, level, notice, sum, still, floor }) {
             const { w, h } = view, k = Math.max(0.78, Math.min(1.35, Math.min(w, h) / 720)), at = place(view, mirror), small = w < 700;
             const pad = (small ? 14 : 28) * k, body = Math.max(12, 14 * k), hot = LEVELS.indexOf(level) >= 2;
@@ -230,7 +230,7 @@ export function createHud(canvas, language, x) {
                     x.replies.forEach((row, i) => write(row, body * 1.05, mx, my + body * 1.55 * (i + 1), i === pick ? { color: '#2a0200', bold: true, back: '#ffb3a6' } : { back: BACK }));
                 }
             }
-            return named;
+            return { named, locked: figure?.locked ?? false, blinking: figure?.blinking ?? false, pending: figure?.pending ?? false };
         }
     };
 }

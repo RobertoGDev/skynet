@@ -1,23 +1,22 @@
 // Malla del cuerpo: triángulos finos y blancos, como el análisis de la sonrisa en Terminator 2
-import { PARTS, ZONES, coverOf, createMemory } from '../../lib/vision/body.js';
+import { PARTS, ZONES, coverOf, createMemory, createReveal } from '../../lib/vision/body.js';
 
-const STEP = 260, TURN = 1800, GONE = 2500; // ms: entre zonas al aparecer, en cada una al repasarlas y sin nadie para volver a empezar
+const TURN = 1800; // ms en cada zona al repasarlas
 
 export function createGrid(g) {
-    const remember = createMemory(), heat = {};
-    let since = 0, last = -Infinity, before = 0, active = null, moved = 0;
+    const remember = createMemory(), reveal = createReveal(), heat = {};
+    let before = 0, active = null, moved = 0;
     return {
         // Devuelve las zonas ya analizadas, con lo que se ve de cada una, y la que se está repasando
         draw({ body, person, anchor, now, at, k, still }) {
             const ms = Math.min(200, now - before), mesh = remember(body, now, ms, { person, anchor });
             before = now;
+            const cover = coverOf(mesh), { shows, blinking, locked, pending } = reveal(ZONES.filter((zone) => cover[zone] > 0), now);
             if (!Object.keys(mesh).length) return null;
-            // La aparición zona a zona solo ocurre con alguien nuevo, no tras un despiste
-            if (now - last > GONE) since = now;
-            last = now;
-            const age = still ? 1e6 : now - since, cover = coverOf(mesh), shown = ZONES.filter((zone, i) => cover[zone] > 0 && age > i * STEP);
+            // Con movimiento reducido entran en el mismo orden, sin parpadear
+            const shown = ZONES.filter((zone) => cover[zone] > 0 && (shows(zone) || (still && zone === blinking)));
             // El repaso avanza a la siguiente zona visible, sin saltos aunque cambie la lista
-            if (still) active = null;
+            if (still || pending) active = null;
             else if (shown.length && (!shown.includes(active) || now - moved > TURN)) {
                 active = ZONES.map((_, i) => ZONES[(ZONES.indexOf(active) + 1 + i) % ZONES.length]).find((zone) => shown.includes(zone));
                 moved = now;
@@ -28,10 +27,10 @@ export function createGrid(g) {
             for (const [id, { rows, alpha }] of Object.entries(mesh)) {
                 const { zone, cols } = PARTS[id];
                 if (!shown.includes(zone)) continue;
-                const hot = heat[zone], grown = Math.min(1, (age - ZONES.indexOf(zone) * STEP) / 420);
+                const hot = zone === blinking && !still ? 1 : heat[zone];
                 // Cada fila se comba y las columnas se aprietan en los bordes: da volumen de cilindro
-                const net = rows.map(({ a, b, on }, i) => {
-                    if (!on || i / rows.length > grown) return null;
+                const net = rows.map(({ a, b, on }) => {
+                    if (!on) return null;
                     const p = at(a), q = at(b), dx = q.x - p.x, dy = q.y - p.y, bow = 0.11;
                     return Array.from({ length: cols + 1 }, (_, j) => {
                         const t = 0.5 - 0.5 * Math.cos((Math.PI * j) / cols), up = 4 * t * (1 - t) * bow;
@@ -58,7 +57,7 @@ export function createGrid(g) {
                     [...row.slice(1), ...next.toReversed()].forEach((p) => skin.lineTo(p.x, p.y));
                     skin.closePath();
                 });
-                g.globalAlpha = alpha;
+                g.globalAlpha = zone === blinking && !still ? 1 : alpha;
                 g.fillStyle = `rgb(${20 + 235 * hot} ${214 * hot} ${204 * hot} / 0.18)`;
                 g.fill(skin);
                 g.strokeStyle = `rgb(255 235 229 / ${0.55 + 0.35 * hot})`;
@@ -73,7 +72,7 @@ export function createGrid(g) {
                     if (!mark || right.x > mark.x) mark = right;
                 }
             }
-            return { cover, shown, active, mark };
+            return { cover, shown, active, mark, blinking: blinking !== null, pending, locked: locked !== null };
         }
     };
 }

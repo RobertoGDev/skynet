@@ -72,7 +72,7 @@ export async function openEyes(onStep) {
             seen.hands = found.landmarks.map((points, i) => ({ points, world: found.worldLandmarks[i] }));
         },
         body(video, now) {
-            const scale = 320 / Math.max(video.videoWidth, video.videoHeight), width = Math.round(video.videoWidth * scale), height = Math.round(video.videoHeight * scale);
+            const scale = 384 / Math.max(video.videoWidth, video.videoHeight), width = Math.round(video.videoWidth * scale), height = Math.round(video.videoHeight * scale);
             if (small.width !== width || small.height !== height) Object.assign(small, { width, height });
             pen.drawImage(video, 0, 0, width, height);
             const found = body.detectForVideo(small, now), [points] = found.landmarks, mask = found.segmentationMasks?.[0];
@@ -81,11 +81,11 @@ export async function openEyes(onStep) {
         }
     };
     return {
-        look(video, now) {
+        look(video, now, only) {
             const time = Math.max(last + 1, Math.round(now)); // MediaPipe exige tiempos crecientes
             last = time;
             const turns = seen.body ? busy : someone(seen) ? lost : idle;
-            look[turns[turn++ % turns.length]](video, time);
+            look[only ?? turns[turn++ % turns.length]](video, time);
             seen.signs = handSigns(seen.hands, seen.faces, video.videoWidth / video.videoHeight);
             return seen;
         },
