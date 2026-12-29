@@ -3,12 +3,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { SIGNS, THINGS, lineOf, voiceOf } from '../../lib/vision/catalog.js';
 import { newThreat, step } from '../../lib/vision/threat.js';
-import { hushVoice, loop, play, speak, stopLoop, tone, unlock } from '../audio/engine';
+import { duck, hushVoice, loop, play, speak, stopLoop, tone, unlock } from '../audio/engine';
 import { useAudio } from '../context/AudioContext';
 import { useLanguage } from '../context/LanguageContext';
 import { Alert, Btn, Kicker, Panel } from '../ui/Kit';
+import Clip from './Clip';
 import { createFilm, viewOf } from './film';
 import { crc, createHud } from './hud';
+import { canRecord, createRecorder, LIMIT } from './recorder';
 import { TEXT } from './text';
 import s from './vision.module.css';
 
@@ -86,8 +88,12 @@ export default function Vision() {
     const [many, setMany] = useState(false);
     const [guide, setGuide] = useState(false);
     const [spoken, setSpoken] = useState('');
+    const [seconds, setSeconds] = useState(null); // tiempo grabado; null si no se graba
+    const [clip, setClip] = useState(null);
+    const [spoiled, setSpoiled] = useState(false);
     const root = useRef(null), video = useRef(null), film = useRef(null), hud = useRef(null);
     const tools = useRef(null), eyes = useRef(null), alive = useRef(true);
+    const recorder = useRef(null), paused = useRef(false);
 
     const open = useCallback(async (side) => {
         setError(null);
@@ -126,9 +132,37 @@ export default function Vision() {
             alive.current = false;
             eyes.current?.close();
             eyes.current = null;
+            recorder.current?.drop();
+            recorder.current = null;
         };
     }, []);
     useEffect(() => () => stop(stream), [stream]);
+
+    const recording = seconds !== null;
+    useEffect(() => {
+        if (!recording) return;
+        const from = performance.now();
+        const clock = setInterval(() => setSeconds((old) => (old === null ? null : Math.min(LIMIT, Math.floor((performance.now() - from) / 1000)))), 250);
+        // En segundo plano no se dibuja nada: se guarda lo grabado hasta ahí
+        const leave = () => document.hidden && recorder.current?.stop();
+        document.addEventListener('visibilitychange', leave);
+        return () => {
+            clearInterval(clock);
+            document.removeEventListener('visibilitychange', leave);
+        };
+    }, [recording]);
+    // Mientras se ve el vídeo, Skynet se calla y deja de mirar
+    useEffect(() => {
+        if (!clip) return;
+        paused.current = true;
+        stopLoop('siren');
+        hushVoice();
+        duck(true);
+        return () => {
+            paused.current = false;
+            duck(false);
+        };
+    }, [clip]);
 
     useEffect(() => {
         if (!stream) return;
@@ -137,10 +171,11 @@ export default function Vision() {
         const mirror = stream.getVideoTracks()[0].getSettings().facingMode !== 'environment' && facing === 'user';
         const tiny = Object.assign(document.createElement('canvas'), { width: 32, height: 24 }), pen = tiny.getContext('2d', { willReadFrequently: true });
         let raf = 0, frame = -1, last = performance.now(), free = 0, sampled = 0, slip = 0, sum = '00000000', dark = false, level = 'calm', notice = null, waiting = null, threat = newThreat(), lock = null, faces = 0;
-        let seen = { things: [], faces: [], hands: [], signs: [] };
+        let seen = { things: [], faces: [], hands: [], signs: [], body: null };
         source.srcObject = stream;
         source.play().catch(() => {});
         const lost = () => {
+            recorder.current?.stop();
             setStream(null);
             setPhase('idle');
             setError('lost');
@@ -169,6 +204,11 @@ export default function Vision() {
 
         const draw = (now) => {
             raf = requestAnimationFrame(draw);
+            if (paused.current) {
+                last = now;
+                level = 'calm'; // al volver, la alarma suena de nuevo si sigue enfadado
+                return;
+            }
             const box = hud.current, w = box.clientWidth, h = box.clientHeight;
             if (!w || source.readyState < 2 || !source.videoWidth) return;
             const ms = Math.min(100, now - last), ratio = Math.min(devicePixelRatio, 2);
@@ -229,7 +269,9 @@ export default function Vision() {
             const g = box.getContext('2d');
             g.setTransform(ratio, 0, 0, ratio, 0, 0);
             picture?.draw(source, view, { mirror, time: still ? 0 : now / 1000, heat: threat.anger / 100, slip });
-            const named = screen.draw({ view, mirror, now, seen, fresh, threat, level, notice, sum, still, floor: tools.current.offsetHeight });
+            const floor = tools.current.offsetHeight;
+            const named = screen.draw({ view, mirror, now, seen, fresh, threat, level, notice, sum, still, floor });
+            recorder.current?.paint(film.current, box, floor, now);
             if (named.length) {
                 tone(1800, { time: 0.04, volume: 0.07 });
                 tone(2400, { time: 0.05, volume: 0.07, delay: 0.06 });
@@ -260,6 +302,30 @@ export default function Vision() {
     };
     const full = () => (document.fullscreenElement ? document.exitFullscreen() : root.current.requestFullscreen()).catch(() => {});
 
+    const record = () => {
+        if (recorder.current) return recorder.current.stop();
+        setClip(null);
+        setSpoiled(false);
+        try {
+            recorder.current = createRecorder(hud.current.clientWidth, hud.current.clientHeight, (made) => {
+                recorder.current = null;
+                setSeconds(null);
+                setClip(made);
+                setSpoiled(!made);
+            });
+            setSeconds(0);
+        } catch (problem) {
+            console.error('Grabación:', problem);
+            setSpoiled(true);
+        }
+    };
+    const sheets = (
+        <>
+            {guide ? <Guide x={x} language={language} onClose={() => setGuide(false)} /> : null}
+            {clip ? <Clip x={x.clip} clip={clip} onAgain={stream ? record : null} onClose={() => setClip(null)} /> : null}
+        </>
+    );
+
     if (!stream) {
         const waiting = phase !== 'idle';
         return (
@@ -283,7 +349,7 @@ export default function Vision() {
                         </a>
                     </div>
                 </Panel>
-                {guide ? <Guide x={x} language={language} onClose={() => setGuide(false)} /> : null}
+                {sheets}
             </main>
         );
     }
@@ -302,6 +368,17 @@ export default function Vision() {
                 </div>
             )}
             <div ref={tools} className={s.tools}>
+                {spoiled ? (
+                    <div className={s.spoiled}>
+                        <Alert>{x.clip.failed}</Alert>
+                    </div>
+                ) : null}
+                {phase === 'live' && canRecord() ? (
+                    <Btn size="small" tone={recording ? 'primary' : undefined} className={s.record} onClick={record}>
+                        {recording ? x.clip.halt : x.clip.record}
+                        {recording ? <span aria-hidden="true"> {`0:${String(seconds).padStart(2, '0')}`}</span> : null}
+                    </Btn>
+                ) : null}
                 <Btn size="small" onClick={() => setGuide(true)}>
                     {x.guide}
                 </Btn>
@@ -323,7 +400,7 @@ export default function Vision() {
                     {x.exit}
                 </Btn>
             </div>
-            {guide ? <Guide x={x} language={language} onClose={() => setGuide(false)} /> : null}
+            {sheets}
         </main>
     );
 }

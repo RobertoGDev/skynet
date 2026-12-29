@@ -6,6 +6,7 @@ let wantAmbience = false;
 let ambience = null;
 let wantIntro = false;
 let intro = null;
+const taps = new Set();
 const cache = new Map();
 const loops = new Map();
 
@@ -285,7 +286,29 @@ export function setAmbience(on) {
 
 export function setEnabled(on) {
     enabled = on;
-    if (ctx) master.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, 0.08);
+    if (!ctx) return;
+    [master, ...taps].forEach((node) => node.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, 0.08));
+}
+
+// Copia de los efectos y la voz para grabarlos en un vídeo. La música de fondo se queda fuera:
+// las redes podrían reconocerla y silenciar la publicación
+export function tapSound() {
+    if (!boot()) return null;
+    const out = ctx.createMediaStreamDestination(), limiter = ctx.createDynamicsCompressor(), gain = ctx.createGain();
+    gain.gain.value = enabled ? 1 : 0;
+    fx.connect(gain);
+    voice.connect(gain);
+    gain.connect(limiter).connect(out);
+    taps.add(gain);
+    return {
+        stream: out.stream,
+        close() {
+            taps.delete(gain);
+            fx.disconnect(gain);
+            voice.disconnect(gain);
+            limiter.disconnect();
+        }
+    };
 }
 
 // Pitido electrónico sintetizado: de `from` a `to` Hz. Para lecturas y avisos de la visión

@@ -1,6 +1,7 @@
 import { KINDS, SIGNS, THINGS, nameOf } from '../../lib/vision/catalog.js';
 import { LEVELS } from '../../lib/vision/threat.js';
 import { place } from './film';
+import { createGrid } from './grid';
 
 const INK = '#ffe9e4', HOT = '#ff5a45', DIM = 'rgb(255 176 160 / 0.8)', BACK = 'rgb(18 0 0 / 0.62)';
 const TIPS = [[0, 1, 2, 3, 4], [0, 5, 6, 7, 8], [5, 9, 10, 11, 12], [9, 13, 14, 15, 16], [13, 17, 18, 19, 20], [0, 17]];
@@ -23,6 +24,7 @@ const metres = (face) => 0.15 / (2 * Math.tan(Math.PI / 6) * Math.max(face.box.w
 export function createHud(canvas, language, x) {
     const g = canvas.getContext('2d');
     const tracks = new Map(); // objetos seguidos: suaviza el recuadro y recuerda desde cuándo se ven
+    const grid = createGrid(g);
     let serial = 0, feed = [], fed = 0;
     const number = new Intl.NumberFormat(language, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
@@ -92,6 +94,10 @@ export function createHud(canvas, language, x) {
             g.clearRect(0, 0, w, h);
             if (fresh) follow(seen.things, now);
 
+            // La malla del cuerpo va debajo de todo lo demás
+            const near = seen.faces.reduce((a, f) => (!a || f.box.w > a.w ? f.box : a), null);
+            const figure = grid.draw({ body: seen.body, person: near !== null || seen.things.some((t) => t.label === 'person'), anchor: near && { x: near.x + near.w / 2, y: near.y + near.h / 2 }, now, at, k, still });
+
             // Objetos: primero se analizan y luego aparece el nombre
             for (const [id, t] of tracks) {
                 if (now - t.last > 700) {
@@ -100,7 +106,7 @@ export function createHud(canvas, language, x) {
                 }
                 for (const key of ['x', 'y', 'w', 'h']) t.box[key] += (t.goal[key] - t.box[key]) * 0.25;
                 const human = t.label === 'person';
-                if (human && seen.faces.length) continue; // la cara ya marca al humano
+                if (human && (seen.faces.length || figure)) continue; // la cara o la malla ya marcan al humano
                 const b = boxAt(t.box), rule = THINGS[t.label], weapon = rule?.kind === 'weapon', age = now - t.since;
                 g.strokeStyle = weapon ? INK : HOT;
                 corners(b, Math.min(b.w, b.h, 90 * k) * 0.22, weapon ? 3 * k : 1.6 * k);
@@ -172,9 +178,25 @@ export function createHud(canvas, language, x) {
             }
             const top = pad + body;
             g.globalAlpha = 0.85;
-            if (!small) feed.forEach((row, i) => write(row, body * 0.86, pad, top + body * (3.6 + i * 1.32), { color: DIM }));
+            // Con alguien delante, el código deja sitio a la lista de criterios, zona a zona
+            const listed = small ? 0 : figure ? 6 : 0;
+            if (!small) feed.slice(listed).forEach((row, i) => write(row, body * 0.86, pad, top + body * (3.6 + i * 1.32), { color: DIM }));
             g.globalAlpha = 1;
-            write(target ? x.locked : x.mode, body * 1.15, pad, top, { bold: true, back: BACK });
+            if (figure && !small) {
+                const from = top + body * (3.6 + Math.max(0, feed.length - listed) * 1.32 + 1);
+                write(`${x.criteria}:`, body * 0.95, pad, from, { bold: true, back: BACK });
+                figure.shown.forEach((zone, i) => {
+                    const on = zone === figure.active, y0 = from + body * 1.45 * (i + 1);
+                    write(x.zones[zone].toUpperCase(), body * 0.95, pad, y0, { bold: on, back: BACK });
+                    write(`${Math.round(figure.cover[zone] * 100)}%`, body * 0.95, pad + body * 8.6, y0, { align: 'right', bold: on, back: BACK });
+                });
+            }
+            if (figure?.mark) {
+                const name = x.zones[figure.active].toUpperCase(), px = body * 0.95;
+                font(px, true);
+                write(name, px, Math.max(pad, Math.min(figure.mark.x + body * 0.9, w - pad - g.measureText(name).width)), Math.max(roof, Math.min(figure.mark.y, ground)), { bold: true, back: BACK });
+            }
+            write(target || figure ? x.locked : x.mode, body * 1.15, pad, top, { bold: true, back: BACK });
             write(`${x.checksum} ${sum}`, body * 0.88, pad, top + body * 1.5, { color: DIM, back: BACK });
 
             // Columna derecha: lecturas

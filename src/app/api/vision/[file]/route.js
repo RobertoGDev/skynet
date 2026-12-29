@@ -11,6 +11,7 @@ const FILES = {
     'motor.wasm': [join(WASM, 'vision_wasm_internal.wasm'), 'application/wasm'],
     'caras.task': [join('modelos', 'vision', 'caras.task')],
     'manos.task': [join('modelos', 'vision', 'manos.task')],
+    'cuerpo.task': [join('modelos', 'vision', 'cuerpo.task')],
     'objetos.tflite': [join('modelos', 'vision', 'objetos.tflite')]
 };
 
