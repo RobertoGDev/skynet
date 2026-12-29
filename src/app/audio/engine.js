@@ -292,13 +292,16 @@ export function setEnabled(on) {
 
 // Copia de los efectos y la voz para grabarlos en un vídeo. La música de fondo se queda fuera:
 // las redes podrían reconocerla y silenciar la publicación
-export function tapSound() {
+// `mic`: micrófono opcional. Va aparte del volumen de la web, así que se graba aunque el sonido esté quitado
+export function tapSound(mic) {
     if (!boot()) return null;
     const out = ctx.createMediaStreamDestination(), limiter = ctx.createDynamicsCompressor(), gain = ctx.createGain();
     gain.gain.value = enabled ? 1 : 0;
     fx.connect(gain);
     voice.connect(gain);
     gain.connect(limiter).connect(out);
+    const person = mic ? ctx.createMediaStreamSource(mic) : null;
+    person?.connect(limiter); // nunca a los altavoces: se acoplaría
     taps.add(gain);
     return {
         stream: out.stream,
@@ -306,6 +309,7 @@ export function tapSound() {
             taps.delete(gain);
             fx.disconnect(gain);
             voice.disconnect(gain);
+            person?.disconnect();
             limiter.disconnect();
         }
     };

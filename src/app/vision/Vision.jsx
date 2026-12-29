@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { SIGNS, THINGS, lineOf, voiceOf } from '../../lib/vision/catalog.js';
 import { newThreat, step } from '../../lib/vision/threat.js';
 import { HUMAN, levelsOf } from '../../lib/vision/trust.js';
@@ -18,9 +18,12 @@ import s from './vision.module.css';
 const FAILS = { NotAllowedError: 'denied', SecurityError: 'denied', NotFoundError: 'missing', OverconstrainedError: 'missing', NotReadableError: 'busy', AbortError: 'busy' };
 const GUIDE = Object.entries(SIGNS).filter(([, rule]) => rule.force !== 0);
 const rank = (force) => (force > 0 ? 100 + force : -force);
+const never = () => () => {};
 const stop = (stream) => stream?.getTracks().forEach((track) => track.stop());
 
 const askCamera = (facing) => navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 720 } } });
+// Sin eco: la voz del Terminator ya se graba aparte y por el micrófono saldría repetida
+const askMic = () => navigator.mediaDevices.getUserMedia({ video: false, audio: { echoCancellation: true } });
 
 // Voz de Skynet para los gestos importantes. Una frase a la vez; solo en español, como el resto
 function createVoice(language) {
@@ -92,9 +95,14 @@ export default function Vision() {
     const [seconds, setSeconds] = useState(null); // tiempo grabado; null si no se graba
     const [clip, setClip] = useState(null);
     const [spoiled, setSpoiled] = useState(false);
+    const [mic, setMic] = useState(true); // tu voz en el vídeo
+    const [mute, setMute] = useState(false); // no se ha podido abrir el micrófono
+    const [asking, setAsking] = useState(false);
+    const [voiced, setVoiced] = useState(false); // esta grabación tiene el micrófono abierto
+    const recordable = useSyncExternalStore(never, canRecord, () => false); // en el servidor no se sabe
     const root = useRef(null), video = useRef(null), film = useRef(null), hud = useRef(null);
     const tools = useRef(null), eyes = useRef(null), alive = useRef(true);
-    const recorder = useRef(null), paused = useRef(false);
+    const recorder = useRef(null), paused = useRef(false), ear = useRef(null);
 
     const open = useCallback(async (side) => {
         setError(null);
@@ -330,13 +338,34 @@ export default function Vision() {
     };
     const full = () => (document.fullscreenElement ? document.exitFullscreen() : root.current.requestFullscreen()).catch(() => {});
 
-    const record = () => {
+    // El micrófono solo está abierto mientras se graba. Si no se puede abrir, se graba sin él
+    const listen = async () => {
+        try {
+            return await askMic();
+        } catch (problem) {
+            console.error('Micrófono:', problem);
+            if (!alive.current) return null;
+            setMic(false);
+            setMute(true);
+            return null;
+        }
+    };
+    const record = async () => {
         if (recorder.current) return recorder.current.stop();
+        if (asking) return;
         setClip(null);
         setSpoiled(false);
+        setMute(false);
+        setAsking(true);
+        const heard = mic ? await listen() : null;
+        setAsking(false);
+        if (!alive.current || !hud.current) return stop(heard);
+        unlock(); // algunos móviles pausan el sonido al abrir el micrófono
+        ear.current = heard;
+        setVoiced(Boolean(heard));
         try {
-            recorder.current = createRecorder(hud.current.clientWidth, hud.current.clientHeight, (made) => {
-                recorder.current = null;
+            recorder.current = createRecorder(hud.current.clientWidth, hud.current.clientHeight, heard, (made) => {
+                recorder.current = ear.current = null;
                 setSeconds(null);
                 setClip(made);
                 setSpoiled(!made);
@@ -344,9 +373,22 @@ export default function Vision() {
             setSeconds(0);
         } catch (problem) {
             console.error('Grabación:', problem);
+            stop(heard);
+            ear.current = null;
             setSpoiled(true);
         }
     };
+    // A media grabación lo silencia o lo recupera al momento
+    const toggleMic = () => {
+        ear.current?.getTracks().forEach((track) => (track.enabled = !mic));
+        setMic(!mic);
+        setMute(false);
+    };
+    const micButton = (
+        <Btn size="small" disabled={asking || (recording && !voiced)} onClick={toggleMic}>
+            {mic ? x.mic.on : x.mic.off}
+        </Btn>
+    );
     const sheets = (
         <>
             {guide ? <Guide x={x} language={language} onClose={() => setGuide(false)} /> : null}
@@ -362,6 +404,12 @@ export default function Vision() {
                     <h1>{x.title}</h1>
                     <p>{x.intro}</p>
                     <p className={s.privacy}>{x.privacy}</p>
+                    {recordable ? (
+                        <div className={s.mic}>
+                            <p>{mic ? x.mic.note : x.mic.noteOff}</p>
+                            {micButton}
+                        </div>
+                    ) : null}
                     <div className={s.error}>{error ? <Alert>{x.errors[error]}</Alert> : null}</div>
                     <p role="status" className={s.status}>
                         {waiting ? x.steps.camera : ''}
@@ -401,12 +449,18 @@ export default function Vision() {
                         <Alert>{x.clip.failed}</Alert>
                     </div>
                 ) : null}
-                {phase === 'live' && canRecord() ? (
-                    <Btn size="small" tone={recording ? 'primary' : undefined} className={s.record} onClick={record}>
+                {mute ? (
+                    <div className={s.spoiled}>
+                        <Alert>{x.mic.failed}</Alert>
+                    </div>
+                ) : null}
+                {phase === 'live' && recordable ? (
+                    <Btn size="small" tone={recording ? 'primary' : undefined} className={s.record} disabled={asking} onClick={record}>
                         {recording ? x.clip.halt : x.clip.record}
                         {recording ? <span aria-hidden="true"> {`0:${String(seconds).padStart(2, '0')}`}</span> : null}
                     </Btn>
                 ) : null}
+                {phase === 'live' && recordable ? micButton : null}
                 <Btn size="small" onClick={() => setGuide(true)}>
                     {x.guide}
                 </Btn>

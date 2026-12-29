@@ -1,4 +1,4 @@
-// Graba lo que se ve en la visión (cámara, interfaz y marca) con sus sonidos. Todo ocurre en el dispositivo
+// Graba lo que se ve en la visión (cámara, interfaz y marca) con sus sonidos y, si se quiere, el micrófono. Todo ocurre en el dispositivo
 import { tapSound } from '../audio/engine';
 
 export const LIMIT = 30; // segundos
@@ -14,19 +14,20 @@ export function sizeOf(w, h, longest) {
     return [even(w), even(h)];
 }
 
-// onEnd recibe el vídeo { blob, type, width, height, seconds } o null si ha fallado
-export function createRecorder(width, height, onEnd) {
+// `mic` se apaga al terminar de grabar. onEnd recibe el vídeo { blob, type, width, height, seconds } o null si ha fallado
+export function createRecorder(width, height, mic, onEnd) {
     // En móviles con poca memoria, vídeo más pequeño para no perder fluidez
     const [w, h] = sizeOf(width, height, (navigator.deviceMemory ?? 8) <= 4 ? 960 : 1280);
     const canvas = Object.assign(document.createElement('canvas'), { width: w, height: h });
     const g = canvas.getContext('2d', { alpha: false });
-    const sound = tapSound(), picture = canvas.captureStream(30);
+    const sound = tapSound(mic), picture = canvas.captureStream(30);
     const chunks = [], from = performance.now();
     const repair = import('../../lib/vision/whole.js').catch(() => null); // se pide ya, por si luego no hay red
     let painted = 0, timer = 0, dropped = false, broken = false;
     const release = () => {
         clearTimeout(timer);
         picture.getTracks().forEach((track) => track.stop());
+        mic?.getTracks().forEach((track) => track.stop());
         sound?.close();
     };
     let tape;

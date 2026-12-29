@@ -3,6 +3,7 @@ export const TEXT = {
         title: 'Visión T-800', secret: 'Prototipo clasificado',
         intro: 'Tu cámara, vista por un Terminator. Reconoce objetos, caras y gestos, y decide si eres amigo o enemigo. Cuidado con lo que haces con las manos.',
         privacy: 'La imagen se analiza en tu dispositivo: no se envía a ningún sitio. Solo se graba si pulsas «Grabar», y el vídeo se queda contigo.',
+        mic: { on: 'Micrófono activado', off: 'Micrófono apagado', note: 'Al grabar un vídeo se usará también tu micrófono, para que se te oiga. Viene activado: si no lo quieres, apágalo aquí o durante la visión.', noteOff: 'Tus vídeos se grabarán sin tu voz, solo con los sonidos del Terminator.', failed: 'No se ha podido usar el micrófono: el vídeo se graba sin tu voz. Revisa el permiso en la barra de direcciones y vuelve a activarlo.' },
         start: 'Activar visión', back: 'Volver al panel', guide: 'Gestos', close: 'Cerrar', flip: 'Cambiar cámara', on: 'Sonido activo', off: 'Sin sonido', full: 'Pantalla completa', exit: 'Salir', retry: 'Reintentar',
         steps: { camera: 'Pidiendo permiso para la cámara…', objects: 'Cargando reconocimiento de objetos…', faces: 'Cargando análisis de caras…', hands: 'Cargando lectura de gestos…', body: 'Cargando análisis del cuerpo…' },
         errors: {
@@ -25,6 +26,7 @@ export const TEXT = {
         title: 'T-800 vision', secret: 'Classified prototype',
         intro: 'Your camera, seen by a Terminator. It recognises objects, faces and gestures, and decides whether you are friend or foe. Watch what you do with your hands.',
         privacy: 'The image is analysed on your device: it is not sent anywhere. It is only recorded if you press “Record”, and the video stays with you.',
+        mic: { on: 'Microphone on', off: 'Microphone off', note: 'Recording a video also uses your microphone, so people can hear you. It is on by default: if you do not want it, turn it off here or during the vision.', noteOff: 'Your videos will be recorded without your voice, with the Terminator sounds only.', failed: 'The microphone could not be used: the video is recorded without your voice. Check the permission in the address bar and turn it on again.' },
         start: 'Activate vision', back: 'Back to dashboard', guide: 'Gestures', close: 'Close', flip: 'Switch camera', on: 'Sound on', off: 'Sound off', full: 'Full screen', exit: 'Exit', retry: 'Try again',
         steps: { camera: 'Asking for camera access…', objects: 'Loading object recognition…', faces: 'Loading face analysis…', hands: 'Loading gesture reading…', body: 'Loading body analysis…' },
         errors: {
